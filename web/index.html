@@ -22,11 +22,11 @@
     display: flex;
     align-items: baseline;
     justify-content: space-between;
-    padding: 14px 16px 10px;
+    padding: 12px 16px 8px;
 
     h1 {
       margin: 0;
-      font-size: 20px;
+      font-size: 18px;
       font-weight: 800;
       letter-spacing: .14em;
     }
@@ -42,16 +42,33 @@
   main {
     flex: 1;
     min-height: 0;
-    overflow-y: auto;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+  }
+
+  .screen {
+    display: none;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
     padding: 0 12px 12px;
+
+    &.active { display: flex; flex-direction: column; }
+    &#screen-raton { overflow: hidden; }
+  }
+
+  section h2 {
+    margin: 10px 2px 6px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .16em;
+    text-transform: uppercase;
+    color: #a79f92;
   }
 
   #pad {
-    flex: 1 1 180px;
-    min-height: 150px;
+    flex: 1 1 160px;
+    min-height: 120px;
     background: #211f1d;
     border: 1px solid #35312d;
     border-radius: 18px;
@@ -71,27 +88,14 @@
     &:active { border-color: #d9a441; }
   }
 
-  section {
-    h2 {
-      margin: 6px 2px 6px;
-      font-size: 11px;
-      font-weight: 700;
-      letter-spacing: .16em;
-      text-transform: uppercase;
-      color: #a79f92;
-    }
-  }
-
   .row {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
     gap: 8px;
+    margin-top: 8px;
   }
 
-  .row--text {
-    display: flex;
-    gap: 8px;
-  }
+  .row--2 { grid-template-columns: 1fr 1fr; }
 
   button {
     padding: 13px 4px;
@@ -109,6 +113,28 @@
       border-bottom-width: 1px;
       transform: translateY(2px);
     }
+  }
+
+  /* ── Accesos ── */
+  #grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+
+    button {
+      padding: 18px 6px;
+      font-size: 14px;
+      line-height: 1.35;
+    }
+  }
+
+  .hint { color: #6e675c; font-size: 13px; line-height: 1.5; padding: 0 2px; }
+
+  /* ── Teclado ── */
+  .row--text {
+    display: flex;
+    gap: 8px;
+    margin-top: 4px;
   }
 
   #txt {
@@ -135,22 +161,68 @@
     font-weight: 700;
   }
 
-  #grid {
+  .keys {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 8px;
 
-    button {
-      padding: 16px 6px;
-      font-size: 14px;
-      line-height: 1.35;
-    }
+    .wide { grid-column: span 3; }
   }
 
-  .danger {
+  /* ── Energía: zona peligrosa, alejada y con doble toque ── */
+  .power-btn {
+    padding: 22px 12px;
+    font-size: 17px;
+    font-weight: 700;
     background: #33201f;
     border-color: #5a2e2a;
     color: #f0b8b0;
+    margin-top: 10px;
+
+    &.armed {
+      background: #a33b2e;
+      border-color: #d96a5a;
+      border-bottom-width: 3px;
+      color: #fff;
+    }
+  }
+
+  /* ── Barra inferior de pestañas ── */
+  nav {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    background: #1e1c1a;
+    border-top: 1px solid #35312d;
+    padding-bottom: env(safe-area-inset-bottom);
+
+    .nav-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding: 9px 2px 7px;
+      font-size: 11px;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      color: #a79f92;
+      border-top: 3px solid transparent;
+
+      .icon { font-size: 19px; line-height: 1.2; }
+
+      &.active {
+        color: #d9a441;
+        border-top-color: #d9a441;
+        transform: none;
+      }
+
+      /* Energía en rojo para distinguirla sin gritar */
+      &[data-target="energia"] {
+        &.active { color: #e07a6a; border-top-color: #a33b2e; }
+      }
+
+      &:active { background: #262320; transform: none; }
+    }
   }
 </style>
 </head>
@@ -161,13 +233,19 @@
   </header>
 
   <main>
-    <div id="pad">touchpad</div>
+    <!-- Ratón: pantalla principal. Aquí vive también la media, a un toque. -->
+    <section class="screen active" id="screen-raton" aria-label="Ratón">
+      <div id="pad">touchpad</div>
 
-    <section>
-      <h2>Reproducción</h2>
-      <div class="row">
-        <button data-k="playpause">⏯</button>
+      <div class="row row--2">
+        <button id="lclick">Clic izq.</button>
+        <button id="rclick">Clic dcho.</button>
+      </div>
+
+      <h2>Media</h2>
+      <div class="row" style="margin-top: 0;">
         <button data-k="prev">⏮</button>
+        <button data-k="playpause">⏯</button>
         <button data-k="next">⏭</button>
         <button data-k="mute">🔇</button>
         <button data-k="voldown">🔉</button>
@@ -177,36 +255,48 @@
       </div>
     </section>
 
-    <section>
-      <h2>Teclas</h2>
-      <div class="row">
-        <button data-k="space">Espacio</button>
-        <button data-k="f">Pantalla comp.</button>
-        <button data-k="esc">Esc</button>
-        <button data-k="enter">Enter</button>
-        <button id="rclick">Clic dcho.</button>
-        <button data-k="backspace">⌫</button>
-      </div>
+    <!-- Accesos: iconos definidos en config.toml, en el PC -->
+    <section class="screen" id="screen-accesos" aria-label="Accesos">
+      <h2>Accesos</h2>
+      <div id="grid"></div>
+      <p class="hint">Estos iconos se definen en <code>config.toml</code> en el PC. Para añadir más, edita ese archivo y reinicia el servidor.</p>
     </section>
 
-    <section>
+    <!-- Teclado: texto/dictado y teclas especiales -->
+    <section class="screen" id="screen-teclado" aria-label="Teclado">
       <h2>Escribir / dictar</h2>
       <div class="row--text">
         <input id="txt" placeholder="Escribe o dicta con el teclado…" autocomplete="off">
         <button id="send">Enviar</button>
       </div>
+
+      <h2>Teclas especiales</h2>
+      <div class="keys">
+        <button data-k="esc">Esc</button>
+        <button data-k="enter">Enter</button>
+        <button data-k="backspace">⌫</button>
+        <button data-k="left">←</button>
+        <button data-k="right">→</button>
+        <button data-k="f">Pantalla comp.</button>
+        <button class="wide" data-k="space">Espacio</button>
+      </div>
     </section>
 
-    <section>
-      <h2>Accesos</h2>
-      <div id="grid"></div>
+    <!-- Energía: aislada a propósito. Nada la comparte con el uso diario. -->
+    <section class="screen" id="screen-energia" aria-label="Energía">
+      <h2>Energía</h2>
+      <p class="hint">Zona delicada: estos botones exigen un segundo toque para ejecutarse. Nada de apagar el equipo por accidente mientras mueves el ratón.</p>
+      <button class="power-btn" id="sleep">⏾ Suspender</button>
+      <button class="power-btn" id="off">⏻ Apagar el equipo</button>
     </section>
-
-    <div class="row" style="grid-template-columns: 1fr 1fr;">
-      <button class="danger" id="sleep">Suspender</button>
-      <button class="danger" id="off">Apagar</button>
-    </div>
   </main>
+
+  <nav aria-label="Secciones del mando">
+    <button type="button" class="nav-btn active" data-target="raton"><span class="icon">🖱️</span>Ratón</button>
+    <button type="button" class="nav-btn" data-target="accesos"><span class="icon">▶️</span>Accesos</button>
+    <button type="button" class="nav-btn" data-target="teclado"><span class="icon">⌨️</span>Teclado</button>
+    <button type="button" class="nav-btn" data-target="energia"><span class="icon">⏻</span>Energía</button>
+  </nav>
 
 <script>
 const token = new URLSearchParams(location.search).get("t");
@@ -223,6 +313,14 @@ function connect() {
 connect();
 const send = o => ws.readyState === 1 && ws.send(JSON.stringify(o));
 
+// ── Pestañas ──
+document.querySelectorAll(".nav-btn").forEach(b =>
+  b.onclick = () => {
+    document.querySelectorAll(".nav-btn").forEach(x => x.classList.toggle("active", x === b));
+    document.querySelectorAll(".screen").forEach(s =>
+      s.classList.toggle("active", s.id === "screen-" + b.dataset.target));
+  });
+
 // ── Touchpad ──
 const pad = document.getElementById("pad");
 let last, moved, t0;
@@ -238,6 +336,7 @@ pad.ontouchmove = e => {
 pad.ontouchend = () => {
   if (!moved && Date.now() - t0 < 250) send({ t: "click", b: "left" });
 };
+document.getElementById("lclick").onclick = () => send({ t: "click", b: "left" });
 document.getElementById("rclick").onclick = () => send({ t: "click", b: "right" });
 
 // ── Teclas ──
@@ -263,11 +362,30 @@ fetch(`/api/items?t=${token}`).then(r => r.json()).then(items =>
     document.getElementById("grid").append(b);
   }));
 
-// ── Energía ──
-document.getElementById("off").onclick = () => {
-  if (confirm("¿Apagar el PC?")) send({ t: "power", a: "shutdown" });
-};
-document.getElementById("sleep").onclick = () => send({ t: "power", a: "sleep" });
+// ── Energía: doble toque. El primero arma (y avisa), el segundo ejecuta. ──
+function armable(btn, action, msg) {
+  const original = btn.textContent;
+  let timer;
+  const disarm = () => {
+    clearTimeout(timer);
+    btn.classList.remove("armed");
+    btn.textContent = original;
+    delete btn.dataset.armed;
+  };
+  btn.onclick = () => {
+    if (btn.dataset.armed) {
+      disarm();
+      send(msg);
+    } else {
+      btn.dataset.armed = "1";
+      btn.classList.add("armed");
+      btn.textContent = "Pulsa otra vez para " + action;
+      timer = setTimeout(disarm, 3500);
+    }
+  };
+}
+armable(document.getElementById("off"), "apagar", { t: "power", a: "shutdown" });
+armable(document.getElementById("sleep"), "suspender", { t: "power", a: "sleep" });
 </script>
 </body>
 </html>
