@@ -391,11 +391,19 @@
     gap: 6px;
     align-items: center;
 
-    button {
+    button, select {
       min-height: 40px;
-      padding: 6px 12px;
+      padding: 6px 10px;
       font-size: 13px;
       font-weight: 600;
+    }
+
+    select {
+      background: var(--surface-2);
+      color: var(--strong);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      font-family: inherit;
     }
 
     #scr-rclick.armed {
@@ -551,6 +559,11 @@
         <button type="button" id="scr-zreset">1×</button>
         <button type="button" id="scr-zin" aria-label="Acercar">+</button>
         <button type="button" id="scr-rclick">Clic dcho.</button>
+        <select id="scr-res" aria-label="Resolución">
+          <option value="1280">720p</option>
+          <option value="1920" selected>1080p</option>
+          <option value="0">Nativa</option>
+        </select>
         <span class="scr-zoom-label" id="scr-zlabel">1.0×</span>
       </div>
       <div id="scr-view">
@@ -631,18 +644,29 @@ connect();
 const send = o => ws.readyState === 1 && ws.send(JSON.stringify(o));
 
 // ── Pestañas ──
-function syncScreenStream() {
+const scrRes = document.getElementById("scr-res");
+const savedRes = localStorage.getItem("mando_scr_res");
+if (savedRes !== null && [...scrRes.options].some(o => o.value === savedRes)) {
+  scrRes.value = savedRes;
+}
+
+function syncScreenStream(forceRestart = false) {
   const onScreen = document.getElementById("screen-pantalla").classList.contains("active");
   const visible = document.visibilityState === "visible";
   const img = document.getElementById("scr-img");
   if (onScreen && visible) {
-    if (!img.getAttribute("src")) {
-      img.src = `/api/screen?t=${encodeURIComponent(token || "")}&_=${Date.now()}`;
+    if (forceRestart || !img.getAttribute("src")) {
+      img.src = `/api/screen?t=${encodeURIComponent(token || "")}&w=${encodeURIComponent(scrRes.value)}&_=${Date.now()}`;
     }
   } else if (img.getAttribute("src")) {
     img.removeAttribute("src");
   }
 }
+
+scrRes.onchange = () => {
+  localStorage.setItem("mando_scr_res", scrRes.value);
+  syncScreenStream(true);
+};
 
 document.querySelectorAll(".nav-btn").forEach(b =>
   b.onclick = () => {
@@ -652,7 +676,7 @@ document.querySelectorAll(".nav-btn").forEach(b =>
     syncScreenStream();
     if (b.dataset.target === "pantalla") requestAnimationFrame(fitScreen);
   });
-document.addEventListener("visibilitychange", syncScreenStream);
+document.addEventListener("visibilitychange", () => syncScreenStream());
 
 // ── Pantalla (zoom, arrastre y tap = clic) ──
 const scrView = document.getElementById("scr-view");

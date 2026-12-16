@@ -1286,12 +1286,18 @@ async fn screen_stream(
     if !ok(&a, &q) {
         return StatusCode::UNAUTHORIZED.into_response();
     }
+    // w=0 means native resolution (no scaling); default 1920 (1080p)
+    let max_w: u32 = match q.get("w").and_then(|v| v.parse::<u32>().ok()) {
+        Some(0) => 0,
+        Some(w) => w.clamp(640, 3840),
+        None => 1920,
+    };
     let (tx, rx) = tokio::sync::mpsc::channel::<Result<Bytes, std::convert::Infallible>>(2);
     tokio::task::spawn_blocking(move || {
         let Some(mon) = primary_monitor() else {
             return;
         };
-        let mut jpeg_buf: Vec<u8> = Vec::with_capacity(64 * 1024);
+        let mut jpeg_buf: Vec<u8> = Vec::with_capacity(128 * 1024);
         loop {
             if tx.is_closed() {
                 break;
@@ -1301,15 +1307,15 @@ async fn screen_stream(
                 let h = cap.height();
                 if let Some(rgba) = image::RgbaImage::from_raw(w, h, cap.into_raw()) {
                     let dyn_img = image::DynamicImage::ImageRgba8(rgba);
-                    let scaled = if w > 960 {
-                        let new_h = ((h as u64 * 960) / w as u64).max(1) as u32;
-                        dyn_img.resize_exact(960, new_h, image::imageops::FilterType::Nearest)
+                    let scaled = if max_w > 0 && w > max_w {
+                        let new_h = ((h as u64 * max_w as u64) / w as u64).max(1) as u32;
+                        dyn_img.resize_exact(max_w, new_h, image::imageops::FilterType::Nearest)
                     } else {
                         dyn_img
                     };
                     let rgb = scaled.to_rgb8();
                     jpeg_buf.clear();
-                    let mut enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg_buf, 60);
+                    let mut enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg_buf, 70);
                     if enc.encode_image(&rgb).is_ok() {
                         let header = format!(
                             "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: {}\r\n\r\n",
