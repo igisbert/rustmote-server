@@ -210,6 +210,7 @@
   #search-q {
     width: 100%;
     box-sizing: border-box;
+    margin-top: 4px;
     padding: 12px;
     font-size: 16px;
     font-family: inherit;
@@ -227,6 +228,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
+    margin-top: 10px;
 
     button {
       flex: 1 1 110px;
@@ -243,6 +245,38 @@
         height: 20px;
         display: block;
       }
+    }
+  }
+
+  #search-status {
+    margin-top: 10px;
+  }
+
+  #search-results-wrap {
+    margin-top: 14px;
+    margin-bottom: 8px;
+
+    .sr-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    #search-close {
+      min-height: 0;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      background: transparent;
+      border: 1px solid var(--line);
+      color: var(--muted);
+      border-radius: 8px;
     }
   }
 
@@ -437,7 +471,13 @@
       <input id="search-q" type="search" placeholder="Escribe o dicta lo que buscas…" autocomplete="off">
       <div id="search-btns"></div>
       <p id="search-status" class="hint" hidden></p>
-      <div id="search-results"></div>
+      <div id="search-results-wrap" hidden>
+        <div class="sr-head">
+          <span>Resultados</span>
+          <button type="button" id="search-close">✕ Cerrar</button>
+        </div>
+        <div id="search-results"></div>
+      </div>
 
       <h2>Accesos</h2>
       <div id="grid"></div>
@@ -553,8 +593,20 @@ fetch(`/api/items?t=${token}`).then(r => r.json()).then(items =>
 const searchInput = document.getElementById("search-q");
 const searchBtns = document.getElementById("search-btns");
 const searchStatus = document.getElementById("search-status");
+const searchResultsWrap = document.getElementById("search-results-wrap");
 const searchResults = document.getElementById("search-results");
+const searchClose = document.getElementById("search-close");
 let searchTargets = [];
+
+function clearSearchResults() {
+  searchResults.innerHTML = "";
+  searchResultsWrap.hidden = true;
+}
+
+searchClose.onclick = () => {
+  clearSearchResults();
+  setSearchStatus("");
+};
 
 function setSearchStatus(msg) {
   if (!msg) {
@@ -577,13 +629,13 @@ async function runSearch(i) {
   if (!target) return;
 
   if (!target.resultsInMobile) {
-    searchResults.innerHTML = "";
+    clearSearchResults();
     setSearchStatus(`Abriendo búsqueda en ${target.name}…`);
     send({ t: "search_open", i, q });
     return;
   }
 
-  searchResults.innerHTML = "";
+  clearSearchResults();
   setSearchStatus(`Buscando en ${target.name}…`);
   try {
     const r = await fetch(`/api/search?i=${i}&q=${encodeURIComponent(q)}&t=${encodeURIComponent(token || "")}`);
@@ -591,6 +643,7 @@ async function runSearch(i) {
     const data = await r.json();
     if (data.mode === "results" && Array.isArray(data.results) && data.results.length > 0) {
       setSearchStatus("");
+      searchResultsWrap.hidden = false;
       data.results.forEach(item => {
         const card = document.createElement("button");
         card.type = "button";
