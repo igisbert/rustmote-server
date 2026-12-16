@@ -36,7 +36,9 @@ struct Config {
 
 struct CustomIcon {
     key: String,
-    inner: String,
+    // The whole <svg>…</svg> from the file, verbatim: its root carries
+    // the fill/stroke that give the icon its color.
+    svg: String,
 }
 
 struct App {
@@ -64,7 +66,9 @@ struct ItemForm {
     index: String,
     name: String,
     icon: String,
-    kind: String,
+    // Optional on purpose: the form starts with nothing selected and
+    // saving without choosing must produce our own error message.
+    kind: Option<String>,
     value: String,
 }
 
@@ -139,20 +143,28 @@ fn resolve_icon_key(item: &Item, custom: &[CustomIcon]) -> String {
 fn icon_svg(item: &Item, custom: &[CustomIcon]) -> String {
     if let Some(key) = custom_key_for(item, custom) {
         if let Some(c) = custom.iter().find(|c| c.key == key) {
-            return format!(
-                "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\">{}</svg>",
-                c.inner
-            );
+            return if c.svg.trim_start().starts_with("<svg") {
+                c.svg.clone()
+            } else {
+                format!(
+                    "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\">{}</svg>",
+                    c.svg
+                )
+            };
         }
     }
     // Generic fallbacks are files too (generic-web.svg / generic-app.svg);
     // if the user deleted them, render an empty placeholder slot.
     let generic_key = resolve_icon_key(item, custom);
     if let Some(c) = custom.iter().find(|c| c.key == generic_key) {
-        return format!(
-            "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\">{}</svg>",
-            c.inner
-        );
+        return if c.svg.trim_start().starts_with("<svg") {
+            c.svg.clone()
+        } else {
+            format!(
+                "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\">{}</svg>",
+                c.svg
+            )
+        };
     }
     "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"></svg>".to_string()
 }
@@ -235,8 +247,8 @@ fn validate_item(form: &ItemForm, custom: &[CustomIcon]) -> Result<Item, String>
     if value.is_empty() || value.chars().count() > 500 || value.chars().any(char::is_control) {
         return Err("La URL o el comando no es válido.".into());
     }
-    match form.kind.as_str() {
-        "url" => {
+    match form.kind.as_deref() {
+        Some("url") => {
             if !(value.starts_with("http://")
                 || value.starts_with("https://")
                 || value.starts_with("steam://"))
@@ -250,13 +262,24 @@ fn validate_item(form: &ItemForm, custom: &[CustomIcon]) -> Result<Item, String>
                 cmd: None,
             })
         }
-        "cmd" => Ok(Item {
-            name: name.into(),
-            icon,
-            url: None,
-            cmd: Some(value.into()),
-        }),
-        _ => Err("Tipo no válido.".into()),
+        Some("cmd") => {
+            // Picker/manual paths must be stored bare: surrounding
+            // quotes corrupt the launch (cmd would see \"C:\Program…).
+            let unquoted = value
+                .strip_prefix('"')
+                .and_then(|v| v.strip_suffix('"'))
+                .unwrap_or(value);
+            Ok(Item {
+                name: name.into(),
+                icon,
+                url: None,
+                cmd: Some(unquoted.to_string()),
+            })
+        }
+        _ => Err(
+            "Te falta elegir el tipo: marca si es una web (URL) o un programa (comando)."
+                .into(),
+        ),
     }
 }
 
@@ -277,12 +300,16 @@ fn items_html(app: &App) -> String {
             format!(
                 "<div class=\"item-row\"><div><strong>{} {}</strong><span class=\"meta\">{kind}: {}</span></div>\
                  <div class=\"item-actions\"><a href=\"/setup?edit={i}#acceso-form\">Editar</a>\
-                 <form method=\"post\" action=\"/setup/item/delete\" onsubmit=\"return confirm('¿Borrar {}?')\">\
-                 <input type=\"hidden\" name=\"index\" value=\"{i}\"><button type=\"submit\" class=\"delete\">Borrar</button></form></div></div>",
+                 <form method=\"post\" action=\"/setup/item/delete\" class=\"delete-form\">\
+                 <input type=\"hidden\" name=\"index\" value=\"{i}\">\
+                 <button type=\"submit\" class=\"delete\">Borrar</button>\
+                 <span class=\"confirm-actions\">\
+                 <button type=\"submit\" class=\"confirm-btn confirm-yes\" aria-label=\"Confirmar borrado\" title=\"Borrar\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 6 9 17l-5-5\"/></svg></button>\
+                 <button type=\"button\" class=\"confirm-btn confirm-no\" aria-label=\"Cancelar borrado\" title=\"Cancelar\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/></svg></button>\
+                 </span></form></div></div>",
                 icon_svg(it, &app.custom_icons),
                 html_escape(&it.name),
-                html_escape(value),
-                html_escape(&it.name)
+                html_escape(value)
             )
         })
         .collect()
@@ -421,22 +448,16 @@ fn load_custom_icons() -> Vec<CustomIcon> {
         let Ok(text) = std::fs::read_to_string(&path) else {
             continue;
         };
-        let inner = match (text.find("<svg"), text.rfind("</svg>")) {
+        let svg = match (text.find("<svg"), text.rfind("</svg>")) {
             (Some(start), Some(end)) if end > start => {
-                let after_tag = text[start..].find('>').map(|i| start + i + 1);
-                match after_tag {
-                    Some(inner_start) if inner_start < end => {
-                        text[inner_start..end].trim().to_string()
-                    }
-                    _ => continue,
-                }
+                text[start..end + 6].trim().to_string()
             }
             _ => text.trim().to_string(),
         };
-        if !inner.is_empty() {
+        if !svg.is_empty() {
             icons.push(CustomIcon {
                 key: stem.to_lowercase(),
-                inner,
+                svg,
             });
         }
     }
@@ -486,6 +507,7 @@ async fn main() {
         .route("/setup/item", post(item_save))
         .route("/setup/item/delete", post(item_delete))
         .route("/setup/item/quick", post(item_quick))
+        .route("/setup/pick-exe", post(pick_exe))
         .route("/api/items", get(items))
         .route("/ws", get(ws))
         .with_state(app);
@@ -574,7 +596,7 @@ async fn setup_form(
                 String::new(),
                 icon_options_html("", &a.custom_icons),
                 String::new(),
-                "checked",
+                "",
                 "",
                 "Añadir acceso".to_string(),
                 "Añadir acceso".to_string(),
@@ -623,6 +645,28 @@ fn persist_or_500(a: &App, backup: Vec<Item>) -> axum::response::Response {
                 .into_response()
         }
     }
+}
+
+// A browser alone cannot reveal a chosen file's real path, so the
+// dialog is opened here, by the server running on this same PC.
+async fn pick_exe(
+    State(_a): State<Arc<App>>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+) -> impl IntoResponse {
+    if !addr.ip().is_loopback() {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let picked = tokio::task::spawn_blocking(|| {
+        rfd::FileDialog::new()
+            .set_title("Elige el programa (.exe)")
+            .add_filter("Programas ejecutables", &["exe"])
+            .pick_file()
+            .map(|p| p.to_string_lossy().into_owned())
+    })
+    .await
+    .ok()
+    .flatten();
+    Json(serde_json::json!({ "path": picked })).into_response()
 }
 
 async fn item_save(
@@ -845,7 +889,21 @@ fn handle(m: Msg, a: &App) {
                 if let Some(u) = &it.url {
                     let _ = open::that(u);
                 } else if let Some(c) = &it.cmd {
-                    let _ = Command::new("cmd").args(["/C", "start", "", c]).spawn();
+                    // Strip any surrounding quotes left over from older
+                    // configs, then: real paths (with \ or /) go through
+                    // ShellExecute, which handles spaces; bare command
+                    // names (spotify.exe) keep the PATH lookup via start.
+                    let c = c.trim();
+                    let c = c
+                        .strip_prefix('"')
+                        .and_then(|v| v.strip_suffix('"'))
+                        .unwrap_or(c);
+                    if c.contains('\\') || c.contains('/') {
+                        let _ = open::that(c);
+                    } else {
+                        let _ =
+                            Command::new("cmd").args(["/C", "start", "", c]).spawn();
+                    }
                 }
             }
         }

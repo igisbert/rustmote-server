@@ -241,6 +241,45 @@
     margin-right: 5px;
   }
 
+  /* Inline delete confirmation: Borrar swaps to check / X in place. */
+  .delete-form { display: inline; }
+
+  .confirm-actions { display: none; gap: 6px; align-items: center; }
+
+  .delete-form.confirming .confirm-actions { display: inline-flex; }
+  .delete-form.confirming .delete { display: none; }
+
+  .item-actions .confirm-btn {
+    padding: 7px 9px;
+    line-height: 0;
+
+    svg { width: 16px; height: 16px; margin: 0; }
+  }
+
+  .item-actions .confirm-yes {
+    color: var(--danger-text);
+    border-color: var(--danger-line);
+    background: var(--danger-bg);
+  }
+
+  .item-actions .confirm-no { color: var(--muted); }
+
+  .value-row {
+    display: flex;
+    gap: 8px;
+    align-items: stretch;
+
+    input { flex: 1; min-width: 0; }
+  }
+
+  #pick-exe {
+    width: auto;
+    margin-top: 0;
+    padding-inline: 14px;
+    white-space: nowrap;
+    flex: 0 0 auto;
+  }
+
   .kind-row {
     display: flex;
     gap: 18px;
@@ -357,19 +396,60 @@
               </div>
 
               <label for="item-value">URL o comando</label>
-              <input id="item-value" name="value" type="text" placeholder="https://… o spotify.exe" value="__ITEM_VALUE__" required>
+              <div class="value-row">
+                <input id="item-value" name="value" type="text" placeholder="https://… o spotify.exe" value="__ITEM_VALUE__" required>
+                <button type="button" id="pick-exe">Buscar exe…</button>
+              </div>
+              <p class="note">«Buscar exe…» abre el diálogo del sistema en este PC, rellena la ruta y marca «Un programa» por ti.</p>
 
               <button type="submit">__FORM_SUBMIT__</button>
             </form>
             __CANCEL_EDIT__
 
             <h3>Sugerencias en un clic</h3>
-            <p class="note">Las webs funcionan en cualquier PC. Si añades un programa y no arranca, edítalo con su ruta completa (ej. <code>C:\Program Files\…\app.exe</code>).</p>
+            <p class="note">Las webs funcionan en cualquier PC. Si añades un programa y no arranca, usa «Buscar exe…» para coger su ruta completa.</p>
             <div class="presets">__PRESETS__</div>
           </div>
         </div>
       </section>
     </main>
   </div>
+
+<script>
+  // Inline delete confirmation: first submit-press arms ✓/✗ in place.
+  document.querySelectorAll(".delete-form").forEach(form => {
+    form.addEventListener("submit", e => {
+      if (!form.classList.contains("confirming")) {
+        e.preventDefault();
+        form.classList.add("confirming");
+        form.querySelector(".confirm-yes")?.focus({ preventScroll: true });
+      }
+    });
+    form.querySelector(".confirm-no")?.addEventListener("click", () => {
+      form.classList.remove("confirming");
+      form.querySelector(".delete")?.focus({ preventScroll: true });
+    });
+  });
+
+  // System exe picker: the dialog is opened by the server on this PC
+  // (a browser cannot reveal a chosen file's real path).
+  const pickBtn = document.getElementById("pick-exe");
+  pickBtn.onclick = async () => {
+    const original = pickBtn.textContent;
+    pickBtn.disabled = true;
+    pickBtn.textContent = "Buscando…";
+    try {
+      const r = await fetch("/setup/pick-exe", { method: "POST" });
+      const data = await r.json();
+      if (data.path) {
+        const input = document.getElementById("item-value");
+        input.value = data.path;
+        document.querySelector('input[name="kind"][value="cmd"]').checked = true;
+      }
+    } catch {}
+    pickBtn.disabled = false;
+    pickBtn.textContent = original;
+  };
+</script>
 </body>
 </html>
