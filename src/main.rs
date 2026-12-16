@@ -2,7 +2,7 @@ use axum::{
     extract::{ws::*, ConnectInfo, Form, Query, State},
     http::StatusCode,
     response::{Html, IntoResponse, Redirect},
-    routing::get,
+    routing::{get, post},
     Json, Router,
 };
 use enigo::{Axis, Button, Coordinate, Direction, Enigo, Key, Keyboard, Mouse, Settings};
@@ -35,7 +35,8 @@ struct Config {
 }
 
 struct App {
-    items: Vec<Item>,
+    // Mutable so the local setup page can add/edit/remove launchers live.
+    items: Mutex<Vec<Item>>,
     // Mutable so the local setup page can change the token without a restart.
     token: Mutex<String>,
     port: Mutex<u16>,
@@ -48,6 +49,159 @@ struct App {
 struct SetupForm {
     token: String,
     port: u16,
+}
+
+#[derive(Deserialize)]
+struct ItemForm {
+    index: String,
+    name: String,
+    icon: String,
+    kind: String,
+    value: String,
+}
+
+#[derive(Deserialize)]
+struct IndexForm {
+    index: usize,
+}
+
+// One-click launcher suggestions shown only on the PC setup page.
+// (name, icon, kind, value) — mostly URLs, which work on any PC.
+const PRESETS: &[(&str, &str, &str, &str)] = &[
+    ("YouTube", "▶️", "url", "https://youtube.com"),
+    ("Netflix", "🎬", "url", "https://netflix.com"),
+    ("Spotify", "🎵", "url", "https://open.spotify.com"),
+    ("Twitch", "🟣", "url", "https://twitch.tv"),
+    ("Disney+", "✨", "url", "https://www.disneyplus.com"),
+    ("Prime Video", "🎞️", "url", "https://www.primevideo.com"),
+    ("Max", "🎭", "url", "https://www.max.com"),
+    ("ChatGPT", "🤖", "url", "https://chatgpt.com"),
+    ("VLC", "🎞️", "cmd", "vlc.exe"),
+    ("Steam", "🎮", "url", "steam://open/main"),
+];
+
+fn html_escape(s: &str) -> String {
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+}
+
+fn persist_config(app: &App) -> Result<(), String> {
+    let cfg = Config {
+        token: app.token.lock().unwrap().clone(),
+        port: app.port.lock().unwrap().clone(),
+        items: app.items.lock().unwrap().clone(),
+    };
+    let text = toml::to_string(&cfg).map_err(|e| e.to_string())?;
+    std::fs::write(&app.config_path, text).map_err(|e| e.to_string())
+}
+
+fn validate_item(form: &ItemForm) -> Result<Item, String> {
+    let name = form.name.trim();
+    if name.is_empty() || name.chars().count() > 60 || name.chars().any(char::is_control) {
+        return Err("El nombre no es válido (1-60 caracteres).".into());
+    }
+    let icon = form.icon.trim();
+    let icon = if icon.is_empty() {
+        "🔗".to_string()
+    } else if icon.chars().count() > 8
+        || icon
+            .chars()
+            .any(|c| c.is_control() || matches!(c, '<' | '>' | '&' | '"' | '\''))
+    {
+        return Err("El icono no es válido (un emoji o símbolo corto).".into());
+    } else {
+        icon.to_string()
+    };
+    let value = form.value.trim();
+    if value.is_empty() || value.chars().count() > 500 || value.chars().any(char::is_control) {
+        return Err("La URL o el comando no es válido.".into());
+    }
+    match form.kind.as_str() {
+        "url" => {
+            if !(value.starts_with("http://")
+                || value.starts_with("https://")
+                || value.starts_with("steam://"))
+            {
+                return Err("La URL debe empezar por https:// (o steam://).".into());
+            }
+            Ok(Item {
+                name: name.into(),
+                icon,
+                url: Some(value.into()),
+                cmd: None,
+            })
+        }
+        "cmd" => Ok(Item {
+            name: name.into(),
+            icon,
+            url: None,
+            cmd: Some(value.into()),
+        }),
+        _ => Err("Tipo no válido.".into()),
+    }
+}
+
+fn items_html(app: &App) -> String {
+    let items = app.items.lock().unwrap().clone();
+    if items.is_empty() {
+        return "<p class=\"note\">Sin accesos todavía: añade el primero aquí abajo.</p>".into();
+    }
+    items
+        .iter()
+        .enumerate()
+        .map(|(i, it)| {
+            let (kind, value) = match (&it.url, &it.cmd) {
+                (Some(u), _) => ("Web", u.as_str()),
+                (_, Some(c)) => ("Programa", c.as_str()),
+                _ => ("—", ""),
+            };
+            format!(
+                "<div class=\"item-row\"><div><strong>{} {}</strong><span class=\"meta\">{kind}: {}</span></div>\
+                 <div class=\"item-actions\"><a href=\"/setup?edit={i}#acceso-form\">Editar</a>\
+                 <form method=\"post\" action=\"/setup/item/delete\" onsubmit=\"return confirm('¿Borrar {}?')\">\
+                 <input type=\"hidden\" name=\"index\" value=\"{i}\"><button type=\"submit\" class=\"delete\">Borrar</button></form></div></div>",
+                html_escape(&it.icon),
+                html_escape(&it.name),
+                html_escape(value),
+                html_escape(&it.name)
+            )
+        })
+        .collect()
+}
+
+fn presets_html(app: &App) -> String {
+    let items = app.items.lock().unwrap();
+    PRESETS
+        .iter()
+        .map(|(name, icon, kind, value)| {
+            let exists = items.iter().any(|it| {
+                &it.name == name
+                    && match kind {
+                        &"url" => it.url.as_deref() == Some(*value),
+                        _ => it.cmd.as_deref() == Some(*value),
+                    }
+            });
+            if exists {
+                format!("<button type=\"button\" disabled>{icon} {name} ✓</button>")
+            } else {
+                format!(
+                    "<form method=\"post\" action=\"/setup/item/quick\">\
+                     <input type=\"hidden\" name=\"index\" value=\"\">\
+                     <input type=\"hidden\" name=\"name\" value=\"{}\">\
+                     <input type=\"hidden\" name=\"icon\" value=\"{}\">\
+                     <input type=\"hidden\" name=\"kind\" value=\"{kind}\">\
+                     <input type=\"hidden\" name=\"value\" value=\"{}\">\
+                     <button type=\"submit\">+ {icon} {name}</button></form>",
+                    html_escape(name),
+                    html_escape(icon),
+                    html_escape(value)
+                )
+            }
+        })
+        .collect()
 }
 
 fn token_is_set(token: &str) -> bool {
@@ -126,7 +280,7 @@ async fn main() {
     let (cfg, config_path) = load_config();
     let port = cfg.port;
     let app = Arc::new(App {
-        items: cfg.items,
+        items: Mutex::new(cfg.items),
         token: Mutex::new(cfg.token),
         port: Mutex::new(port),
         bound_port: port,
@@ -143,6 +297,9 @@ async fn main() {
     let router = Router::new()
         .route("/", get(index))
         .route("/setup", get(setup_form).post(setup_save))
+        .route("/setup/item", post(item_save))
+        .route("/setup/item/delete", post(item_delete))
+        .route("/setup/item/quick", post(item_quick))
         .route("/api/items", get(items))
         .route("/ws", get(ws))
         .with_state(app);
@@ -198,6 +355,7 @@ async fn index(
 async fn setup_form(
     State(a): State<Arc<App>>,
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    Query(q): Query<HashMap<String, String>>,
 ) -> impl IntoResponse {
     if !addr.ip().is_loopback() {
         return StatusCode::FORBIDDEN.into_response();
@@ -208,12 +366,147 @@ async fn setup_form(
     } else {
         ("Sin token todavía: elige uno y el QR aparecerá aquí mismo.", "required")
     };
+    let editing = q
+        .get("edit")
+        .and_then(|s| s.parse::<usize>().ok())
+        .and_then(|i| a.items.lock().unwrap().get(i).cloned().map(|it| (i, it)));
+    let (edit_index, item_name, item_icon, item_value, url_checked, cmd_checked, form_title, form_submit, cancel_edit) =
+        match &editing {
+            Some((i, it)) => (
+                i.to_string(),
+                html_escape(&it.name),
+                html_escape(&it.icon),
+                html_escape(it.url.as_deref().or(it.cmd.as_deref()).unwrap_or("")),
+                if it.url.is_some() { "checked" } else { "" },
+                if it.cmd.is_some() { "checked" } else { "" },
+                "Editar acceso".to_string(),
+                "Guardar cambios".to_string(),
+                "<a class=\"cancel\" href=\"/setup#accesos\">Cancelar edición</a>".to_string(),
+            ),
+            None => (
+                String::new(),
+                String::new(),
+                String::new(),
+                String::new(),
+                "checked",
+                "",
+                "Añadir acceso".to_string(),
+                "Añadir acceso".to_string(),
+                String::new(),
+            ),
+        };
+    // User-controlled values go in last so they can't collide with placeholders.
     let html = include_str!("../web/setup.html")
         .replace("__STATE__", state)
         .replace("__REQUIRED__", required)
         .replace("__QR__", &qr_section(&a))
-        .replace("__PORT__", &a.port.lock().unwrap().to_string());
+        .replace("__PORT__", &a.port.lock().unwrap().to_string())
+        .replace("__FORM_TITLE__", &form_title)
+        .replace("__FORM_SUBMIT__", &form_submit)
+        .replace("__CANCEL_EDIT__", &cancel_edit)
+        .replace("__URL_CHECKED__", url_checked)
+        .replace("__CMD_CHECKED__", cmd_checked)
+        .replace("__EDIT_INDEX__", &edit_index)
+        .replace("__ITEM_NAME__", &item_name)
+        .replace("__ITEM_ICON__", &item_icon)
+        .replace("__ITEM_VALUE__", &item_value)
+        .replace("__ITEMS__", &items_html(&a))
+        .replace("__PRESETS__", &presets_html(&a));
     Html(html).into_response()
+}
+
+fn bad_request(msg: &str) -> axum::response::Response {
+    (
+        StatusCode::BAD_REQUEST,
+        Html(format!(
+            "{msg} <p><a href=\"/setup#accesos\">Volver a configuración</a></p>"
+        )),
+    )
+        .into_response()
+}
+
+fn persist_or_500(a: &App, backup: Vec<Item>) -> axum::response::Response {
+    match persist_config(a) {
+        Ok(()) => Redirect::to("/setup#accesos").into_response(),
+        Err(_) => {
+            *a.items.lock().unwrap() = backup;
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "No se pudo guardar config.toml junto al programa.",
+            )
+                .into_response()
+        }
+    }
+}
+
+async fn item_save(
+    State(a): State<Arc<App>>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    Form(form): Form<ItemForm>,
+) -> impl IntoResponse {
+    if !addr.ip().is_loopback() {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let item = match validate_item(&form) {
+        Ok(it) => it,
+        Err(e) => return bad_request(&e),
+    };
+    let mut items = a.items.lock().unwrap();
+    let backup = items.clone();
+    let raw_index = form.index.trim();
+    if raw_index.is_empty() {
+        items.push(item);
+    } else {
+        match raw_index.parse::<usize>() {
+            Ok(i) if i < items.len() => items[i] = item,
+            _ => return bad_request("Ese acceso ya no existe."),
+        }
+    }
+    drop(items);
+    persist_or_500(&a, backup)
+}
+
+async fn item_delete(
+    State(a): State<Arc<App>>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    Form(form): Form<IndexForm>,
+) -> impl IntoResponse {
+    if !addr.ip().is_loopback() {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let mut items = a.items.lock().unwrap();
+    if form.index >= items.len() {
+        return bad_request("Ese acceso ya no existe.");
+    }
+    let backup = items.clone();
+    items.remove(form.index);
+    drop(items);
+    persist_or_500(&a, backup)
+}
+
+async fn item_quick(
+    State(a): State<Arc<App>>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    Form(form): Form<ItemForm>,
+) -> impl IntoResponse {
+    if !addr.ip().is_loopback() {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let item = match validate_item(&form) {
+        Ok(it) => it,
+        Err(e) => return bad_request(&e),
+    };
+    let mut items = a.items.lock().unwrap();
+    let exists = items
+        .iter()
+        .any(|it| it.name == item.name && it.url == item.url && it.cmd == item.cmd);
+    if exists {
+        return Redirect::to("/setup#accesos").into_response();
+    }
+    let backup = items.clone();
+    items.push(item);
+    drop(items);
+    persist_or_500(&a, backup)
 }
 
 async fn setup_save(
@@ -253,7 +546,7 @@ async fn setup_save(
     let saved = Config {
         token: token.clone(),
         port: form.port,
-        items: a.items.clone(),
+        items: a.items.lock().unwrap().clone(),
     };
     let text = match toml::to_string(&saved) {
         Ok(t) => t,
@@ -296,6 +589,8 @@ async fn items(
     }
     let v: Vec<_> = a
         .items
+        .lock()
+        .unwrap()
         .iter()
         .map(|i| serde_json::json!({ "name": i.name, "icon": i.icon }))
         .collect();
@@ -355,7 +650,8 @@ fn handle(m: Msg, a: &App) {
             let _ = e.key(key, Direction::Click);
         }
         Msg::Launch { i } => {
-            if let Some(it) = a.items.get(i) {
+            let found = a.items.lock().unwrap().get(i).cloned();
+            if let Some(it) = &found {
                 if let Some(u) = &it.url {
                     let _ = open::that(u);
                 } else if let Some(c) = &it.cmd {
