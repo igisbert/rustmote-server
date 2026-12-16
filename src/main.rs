@@ -27,11 +27,22 @@ struct Item {
     cmd: Option<String>,
 }
 
+#[derive(Deserialize, Serialize, Clone)]
+struct SearchTarget {
+    name: String,
+    icon: String,
+    url_template: String,
+    #[serde(default)]
+    results_in_mobile: bool,
+}
+
 #[derive(Deserialize, Serialize)]
 struct Config {
     token: String,
     port: u16,
     items: Vec<Item>,
+    #[serde(default = "default_searches")]
+    searches: Vec<SearchTarget>,
 }
 
 struct CustomIcon {
@@ -44,6 +55,8 @@ struct CustomIcon {
 struct App {
     // Mutable so the local setup page can add/edit/remove launchers live.
     items: Mutex<Vec<Item>>,
+    // Quick-search platforms shown in the mobile Accesos screen.
+    searches: Mutex<Vec<SearchTarget>>,
     // User-supplied SVGs from the icons/ folder, loaded at startup.
     // Every launcher icon is one of these files (e.g. hbomax.svg).
     custom_icons: Vec<CustomIcon>,
@@ -53,6 +66,7 @@ struct App {
     bound_port: u16,
     config_path: PathBuf,
     enigo: Mutex<Enigo>,
+    http: reqwest::Client,
 }
 
 #[derive(Deserialize)]
@@ -76,6 +90,29 @@ struct ItemForm {
 struct IndexForm {
     index: usize,
 }
+
+#[derive(Deserialize)]
+struct SearchForm {
+    name: String,
+    icon: String,
+    url_template: String,
+    #[serde(default)]
+    results_in_mobile: bool,
+}
+
+// One-click search platform suggestions shown on /setup.
+// (name, icon key, url_template with {q}, results_in_mobile)
+const SEARCH_PRESETS: &[(&str, &str, &str, bool)] = &[
+    ("YouTube", "youtube", "https://www.youtube.com/results?search_query={q}", true),
+    ("Prime Video", "", "https://www.primevideo.com/search/ref=atv_nb_sr?phrase={q}", false),
+    ("Netflix", "netflix", "https://www.netflix.com/search?q={q}", false),
+    ("Disney+", "", "https://www.disneyplus.com/search?q={q}", false),
+    ("Max", "max", "https://play.max.com/search?q={q}", false),
+    ("Hulu", "", "https://www.hulu.com/search?q={q}", false),
+    ("Twitch", "twitch", "https://www.twitch.tv/search?term={q}", false),
+    ("Spotify", "spotify", "https://open.spotify.com/search/{q}", false),
+    ("Google", "google", "https://www.google.com/search?q={q}", false),
+];
 
 // One-click launcher suggestions shown only on the PC setup page.
 // (name, icon key, kind, value) — mostly URLs, which work on any PC.
@@ -228,6 +265,7 @@ fn persist_config(app: &App) -> Result<(), String> {
         token: app.token.lock().unwrap().clone(),
         port: app.port.lock().unwrap().clone(),
         items: app.items.lock().unwrap().clone(),
+        searches: app.searches.lock().unwrap().clone(),
     };
     let text = toml::to_string(&cfg).map_err(|e| e.to_string())?;
     std::fs::write(&app.config_path, text).map_err(|e| e.to_string())
@@ -358,6 +396,249 @@ fn token_is_set(token: &str) -> bool {
     !token.is_empty() && !token.starts_with("pon-aqui")
 }
 
+fn search_icon_item(s: &SearchTarget) -> Item {
+    Item {
+        name: s.name.clone(),
+        icon: s.icon.clone(),
+        url: Some(s.url_template.clone()),
+        cmd: None,
+    }
+}
+
+fn validate_search(form: &SearchForm, custom: &[CustomIcon]) -> Result<SearchTarget, String> {
+    let name = form.name.trim();
+    if name.is_empty() || name.chars().count() > 60 || name.chars().any(char::is_control) {
+        return Err("El nombre no es válido (1-60 caracteres).".into());
+    }
+    let icon = form.icon.trim();
+    if !icon_is_allowed(icon, custom) {
+        return Err("Elige un icono de la lista (o Automático).".into());
+    }
+    let tpl = form.url_template.trim();
+    if tpl.is_empty() || tpl.chars().count() > 500 || tpl.chars().any(char::is_control) {
+        return Err("La URL de búsqueda no es válida.".into());
+    }
+    if !(tpl.starts_with("http://") || tpl.starts_with("https://")) {
+        return Err("La URL de búsqueda debe empezar por https:// o http://.".into());
+    }
+    if !tpl.contains("{q}") {
+        return Err("La URL de búsqueda debe incluir {q} donde va el texto buscado.".into());
+    }
+    let auto_yt = tpl.contains("youtube.com/results");
+    Ok(SearchTarget {
+        name: name.into(),
+        icon: icon.into(),
+        url_template: tpl.into(),
+        results_in_mobile: form.results_in_mobile || auto_yt,
+    })
+}
+
+fn searches_html(app: &App) -> String {
+    let searches = app.searches.lock().unwrap().clone();
+    if searches.is_empty() {
+        return "<p class=\"note\">Sin buscadores todavía: añade uno abajo.</p>".into();
+    }
+    searches
+        .iter()
+        .enumerate()
+        .map(|(i, s)| {
+            let mode = if s.results_in_mobile {
+                "Resultados en el móvil"
+            } else {
+                "Abre búsqueda en el PC"
+            };
+            let icon = icon_svg(&search_icon_item(s), &app.custom_icons);
+            format!(
+                "<div class=\"item-row\"><div><strong>{} {}</strong><span class=\"meta\">{mode}: {}</span></div>\
+                 <div class=\"item-actions\">\
+                 <form method=\"post\" action=\"/setup/search/delete\" class=\"delete-form\">\
+                 <input type=\"hidden\" name=\"index\" value=\"{i}\">\
+                 <button type=\"submit\" class=\"delete\">Borrar</button>\
+                 <span class=\"confirm-actions\">\
+                 <button type=\"submit\" class=\"confirm-btn confirm-yes\" aria-label=\"Confirmar borrado\" title=\"Borrar\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 6 9 17l-5-5\"/></svg></button>\
+                 <button type=\"button\" class=\"confirm-btn confirm-no\" aria-label=\"Cancelar borrado\" title=\"Cancelar\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/></svg></button>\
+                 </span></form></div></div>",
+                icon,
+                html_escape(&s.name),
+                html_escape(&s.url_template)
+            )
+        })
+        .collect()
+}
+
+fn search_presets_html(app: &App) -> String {
+    let searches = app.searches.lock().unwrap();
+    SEARCH_PRESETS
+        .iter()
+        .map(|(name, icon, tpl, in_mobile)| {
+            let exists = searches
+                .iter()
+                .any(|s| s.name == *name && s.url_template == *tpl);
+            let preview = Item {
+                name: (*name).to_string(),
+                icon: (*icon).to_string(),
+                url: Some((*tpl).to_string()),
+                cmd: None,
+            };
+            let svg = icon_svg(&preview, &app.custom_icons);
+            if exists {
+                format!("<button type=\"button\" disabled>{svg} {name} ✓</button>")
+            } else {
+                format!(
+                    "<form method=\"post\" action=\"/setup/search/quick\">\
+                     <input type=\"hidden\" name=\"name\" value=\"{}\">\
+                     <input type=\"hidden\" name=\"icon\" value=\"{}\">\
+                     <input type=\"hidden\" name=\"url_template\" value=\"{}\">\
+                     <input type=\"hidden\" name=\"results_in_mobile\" value=\"{in_mobile}\">\
+                     <button type=\"submit\">+ {svg} {name}</button></form>",
+                    html_escape(name),
+                    html_escape(icon),
+                    html_escape(tpl)
+                )
+            }
+        })
+        .collect()
+}
+
+fn default_searches() -> Vec<SearchTarget> {
+    vec![
+        SearchTarget {
+            name: "YouTube".into(),
+            icon: "youtube".into(),
+            url_template: "https://www.youtube.com/results?search_query={q}".into(),
+            results_in_mobile: true,
+        },
+        SearchTarget {
+            name: "Prime Video".into(),
+            icon: "".into(),
+            url_template: "https://www.primevideo.com/search/ref=atv_nb_sr?phrase={q}".into(),
+            results_in_mobile: false,
+        },
+    ]
+}
+
+fn url_encode(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for b in s.as_bytes() {
+        match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                out.push(*b as char);
+            }
+            b' ' => out.push('+'),
+            _ => out.push_str(&format!("%{:02X}", b)),
+        }
+    }
+    out
+}
+
+fn build_search_url(tpl: &str, query: &str) -> String {
+    tpl.replace("{q}", &url_encode(query))
+}
+
+#[derive(Serialize)]
+struct SearchResultItem {
+    title: String,
+    channel: String,
+    duration: String,
+    thumbnail: String,
+    url: String,
+}
+
+async fn fetch_youtube_results(
+    client: &reqwest::Client,
+    query: &str,
+) -> Result<Vec<SearchResultItem>, String> {
+    let url = format!(
+        "https://www.youtube.com/results?search_query={}&hl=es&gl=ES",
+        url_encode(query)
+    );
+    let html = client
+        .get(&url)
+        .header(
+            reqwest::header::USER_AGENT,
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+        )
+        .header(reqwest::header::ACCEPT_LANGUAGE, "es-ES,es;q=0.9,en;q=0.8")
+        .send()
+        .await
+        .map_err(|e| e.to_string())?
+        .text()
+        .await
+        .map_err(|e| e.to_string())?;
+
+    let marker = "var ytInitialData = ";
+    let start = html
+        .find(marker)
+        .map(|i| i + marker.len())
+        .or_else(|| html.find("ytInitialData = ").map(|i| i + "ytInitialData = ".len()))
+        .ok_or_else(|| "No se pudo leer la respuesta de YouTube.".to_string())?;
+    let rest = &html[start..];
+    let end = rest
+        .find(";</script>")
+        .ok_or_else(|| "Formato inesperado en YouTube.".to_string())?;
+    let data: serde_json::Value =
+        serde_json::from_str(&rest[..end]).map_err(|e| e.to_string())?;
+
+    let mut results = Vec::new();
+    let sections = data
+        .pointer("/contents/twoColumnSearchResultsRenderer/primaryContents/sectionListRenderer/contents")
+        .and_then(|v| v.as_array());
+    let Some(sections) = sections else {
+        return Ok(results);
+    };
+
+    for section in sections {
+        let Some(items) = section
+            .pointer("/itemSectionRenderer/contents")
+            .and_then(|v| v.as_array())
+        else {
+            continue;
+        };
+        for item in items {
+            let Some(vr) = item.get("videoRenderer") else {
+                continue;
+            };
+            let Some(vid) = vr.get("videoId").and_then(|v| v.as_str()) else {
+                continue;
+            };
+            let title = vr
+                .pointer("/title/runs/0/text")
+                .and_then(|v| v.as_str())
+                .unwrap_or("Sin título")
+                .to_string();
+            let channel = vr
+                .pointer("/ownerText/runs/0/text")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let duration = vr
+                .pointer("/lengthText/simpleText")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let thumbnail = vr
+                .pointer("/thumbnail/thumbnails")
+                .and_then(|v| v.as_array())
+                .and_then(|arr| arr.last())
+                .and_then(|t| t.get("url"))
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            results.push(SearchResultItem {
+                title,
+                channel,
+                duration,
+                thumbnail,
+                url: format!("https://www.youtube.com/watch?v={vid}"),
+            });
+            if results.len() >= 8 {
+                return Ok(results);
+            }
+        }
+    }
+    Ok(results)
+}
+
 fn default_items() -> Vec<Item> {
     vec![
         Item {
@@ -408,6 +689,7 @@ fn load_config() -> (Config, PathBuf) {
             token: String::new(),
             port: DEFAULT_PORT,
             items: default_items(),
+            searches: default_searches(),
         },
         path,
     )
@@ -473,6 +755,10 @@ enum Msg {
     Text { s: String },
     Key { k: String },
     Launch { i: usize },
+    #[serde(rename = "search_open")]
+    SearchOpen { i: usize, q: String },
+    #[serde(rename = "open_url")]
+    OpenUrl { url: String },
     Power { a: String },
 }
 
@@ -487,12 +773,14 @@ async fn main() {
     }
     let app = Arc::new(App {
         items: Mutex::new(cfg.items),
+        searches: Mutex::new(cfg.searches),
         custom_icons,
         token: Mutex::new(cfg.token),
         port: Mutex::new(port),
         bound_port: port,
         config_path,
         enigo: Mutex::new(Enigo::new(&Settings::default()).unwrap()),
+        http: reqwest::Client::new(),
     });
 
     // Local setup page: only reachable from this PC (loopback), where the
@@ -507,8 +795,13 @@ async fn main() {
         .route("/setup/item", post(item_save))
         .route("/setup/item/delete", post(item_delete))
         .route("/setup/item/quick", post(item_quick))
+        .route("/setup/search", post(search_save))
+        .route("/setup/search/delete", post(search_delete))
+        .route("/setup/search/quick", post(search_quick))
         .route("/setup/pick-exe", post(pick_exe))
         .route("/api/items", get(items))
+        .route("/api/searches", get(searches_list))
+        .route("/api/search", get(search_exec))
         .route("/ws", get(ws))
         .with_state(app);
 
@@ -619,7 +912,9 @@ async fn setup_form(
         .replace("__ICON_OPTIONS__", &item_icon)
         .replace("__ITEM_VALUE__", &item_value)
         .replace("__ITEMS__", &items_html(&a))
-        .replace("__PRESETS__", &presets_html(&a));
+        .replace("__PRESETS__", &presets_html(&a))
+        .replace("__SEARCHES__", &searches_html(&a))
+        .replace("__SEARCH_PRESETS__", &search_presets_html(&a));
     Html(html).into_response()
 }
 
@@ -739,6 +1034,82 @@ async fn item_quick(
     persist_or_500(&a, backup)
 }
 
+fn persist_searches_or_500(a: &App, backup: Vec<SearchTarget>) -> axum::response::Response {
+    match persist_config(a) {
+        Ok(()) => Redirect::to("/setup#buscadores").into_response(),
+        Err(_) => {
+            *a.searches.lock().unwrap() = backup;
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "No se pudo guardar config.toml junto al programa.",
+            )
+                .into_response()
+        }
+    }
+}
+
+async fn search_save(
+    State(a): State<Arc<App>>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    Form(form): Form<SearchForm>,
+) -> impl IntoResponse {
+    if !addr.ip().is_loopback() {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let target = match validate_search(&form, &a.custom_icons) {
+        Ok(t) => t,
+        Err(e) => return bad_request(&e),
+    };
+    let mut searches = a.searches.lock().unwrap();
+    let backup = searches.clone();
+    searches.push(target);
+    drop(searches);
+    persist_searches_or_500(&a, backup)
+}
+
+async fn search_delete(
+    State(a): State<Arc<App>>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    Form(form): Form<IndexForm>,
+) -> impl IntoResponse {
+    if !addr.ip().is_loopback() {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let mut searches = a.searches.lock().unwrap();
+    if form.index >= searches.len() {
+        return bad_request("Ese buscador ya no existe.");
+    }
+    let backup = searches.clone();
+    searches.remove(form.index);
+    drop(searches);
+    persist_searches_or_500(&a, backup)
+}
+
+async fn search_quick(
+    State(a): State<Arc<App>>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    Form(form): Form<SearchForm>,
+) -> impl IntoResponse {
+    if !addr.ip().is_loopback() {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let target = match validate_search(&form, &a.custom_icons) {
+        Ok(t) => t,
+        Err(e) => return bad_request(&e),
+    };
+    let mut searches = a.searches.lock().unwrap();
+    let exists = searches
+        .iter()
+        .any(|s| s.name == target.name && s.url_template == target.url_template);
+    if exists {
+        return Redirect::to("/setup#buscadores").into_response();
+    }
+    let backup = searches.clone();
+    searches.push(target);
+    drop(searches);
+    persist_searches_or_500(&a, backup)
+}
+
 async fn setup_save(
     State(a): State<Arc<App>>,
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
@@ -777,6 +1148,7 @@ async fn setup_save(
         token: token.clone(),
         port: form.port,
         items: a.items.lock().unwrap().clone(),
+        searches: a.searches.lock().unwrap().clone(),
     };
     let text = match toml::to_string(&saved) {
         Ok(t) => t,
@@ -829,6 +1201,65 @@ async fn items(
         }))
         .collect();
     Json(v).into_response()
+}
+
+async fn searches_list(
+    State(a): State<Arc<App>>,
+    Query(q): Query<HashMap<String, String>>,
+) -> impl IntoResponse {
+    if !ok(&a, &q) {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
+    let v: Vec<_> = a
+        .searches
+        .lock()
+        .unwrap()
+        .iter()
+        .map(|s| {
+            let item = search_icon_item(s);
+            serde_json::json!({
+                "name": s.name,
+                "icon": resolve_icon_key(&item, &a.custom_icons),
+                "iconSvg": icon_svg(&item, &a.custom_icons),
+                "resultsInMobile": s.results_in_mobile,
+            })
+        })
+        .collect();
+    Json(v).into_response()
+}
+
+async fn search_exec(
+    State(a): State<Arc<App>>,
+    Query(q): Query<HashMap<String, String>>,
+) -> impl IntoResponse {
+    if !ok(&a, &q) {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
+    let idx = match q.get("i").and_then(|v| v.parse::<usize>().ok()) {
+        Some(i) => i,
+        None => return StatusCode::BAD_REQUEST.into_response(),
+    };
+    let query = q.get("q").map(|s| s.trim()).unwrap_or("");
+    if query.is_empty() {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    let target = a.searches.lock().unwrap().get(idx).cloned();
+    let Some(target) = target else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    if target.results_in_mobile {
+        match fetch_youtube_results(&a.http, query).await {
+            Ok(results) => Json(serde_json::json!({ "mode": "results", "results": results })).into_response(),
+            Err(err) => {
+                let fallback_url = build_search_url(&target.url_template, query);
+                Json(serde_json::json!({ "mode": "error", "error": err, "fallbackUrl": fallback_url })).into_response()
+            }
+        }
+    } else {
+        let url = build_search_url(&target.url_template, query);
+        let _ = open::that(&url);
+        Json(serde_json::json!({ "mode": "opened", "url": url })).into_response()
+    }
 }
 
 async fn ws(
@@ -905,6 +1336,21 @@ fn handle(m: Msg, a: &App) {
                             Command::new("cmd").args(["/C", "start", "", c]).spawn();
                     }
                 }
+            }
+        }
+        Msg::SearchOpen { i, q } => {
+            let query = q.trim();
+            if !query.is_empty() {
+                if let Some(s) = a.searches.lock().unwrap().get(i).cloned() {
+                    let url = build_search_url(&s.url_template, query);
+                    let _ = open::that(&url);
+                }
+            }
+        }
+        Msg::OpenUrl { url } => {
+            let u = url.trim();
+            if u.starts_with("http://") || u.starts_with("https://") {
+                let _ = open::that(u);
             }
         }
         Msg::Power { a: act } => {
