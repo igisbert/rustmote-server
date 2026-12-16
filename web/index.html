@@ -375,6 +375,85 @@
     .wide { grid-column: span 3; }
   }
 
+  /* ── Pantalla (stream MJPEG con zoom, arrastre y tap = clic) ── */
+  #screen-pantalla {
+    height: 100%;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  #screen-pantalla.active {
+    display: flex;
+  }
+
+  .scr-bar {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+
+    button {
+      min-height: 40px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    #scr-rclick.armed {
+      border-color: var(--accent);
+      background: var(--accent-dim);
+      color: var(--strong);
+    }
+
+    .scr-zoom-label {
+      margin-left: auto;
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      min-width: 38px;
+      text-align: right;
+    }
+  }
+
+  #scr-view {
+    position: relative;
+    flex: 1;
+    min-height: 260px;
+    overflow: hidden;
+    touch-action: none;
+    background: var(--bg-inset);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    user-select: none;
+  }
+
+  #scr-img {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+    pointer-events: none;
+    display: block;
+    max-width: none;
+    max-height: none;
+  }
+
+  .scr-tap {
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    margin: -11px 0 0 -11px;
+    border-radius: 50%;
+    border: 2px solid var(--accent);
+    background: var(--accent-dim);
+    pointer-events: none;
+    animation: scrTap .35s ease-out forwards;
+  }
+
+  @keyframes scrTap {
+    from { transform: scale(.5); opacity: 1; }
+    to   { transform: scale(1.7); opacity: 0; }
+  }
+
   /* ── Energía: zona peligrosa, alejada y con doble toque ── */
   .power-btn {
     min-height: 60px;
@@ -399,7 +478,7 @@
   /* ── Barra inferior de pestañas ── */
   nav {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     background: var(--surface);
     border-top: 1px solid var(--line);
     padding-bottom: env(safe-area-inset-bottom);
@@ -465,6 +544,21 @@
       </div>
     </section>
 
+    <!-- Pantalla: stream en directo con zoom, arrastre y tap = clic -->
+    <section class="screen" id="screen-pantalla" aria-label="Pantalla">
+      <div class="scr-bar">
+        <button type="button" id="scr-zout" aria-label="Alejar">−</button>
+        <button type="button" id="scr-zreset">1×</button>
+        <button type="button" id="scr-zin" aria-label="Acercar">+</button>
+        <button type="button" id="scr-rclick">Clic dcho.</button>
+        <span class="scr-zoom-label" id="scr-zlabel">1.0×</span>
+      </div>
+      <div id="scr-view">
+        <img id="scr-img" alt="Pantalla del PC" draggable="false">
+      </div>
+      <p class="hint">Toca para hacer clic, arrastra para moverte y pellizca o usa +/− para hacer zoom.</p>
+    </section>
+
     <!-- Accesos: buscador rápido + iconos definidos en el PC -->
     <section class="screen" id="screen-accesos" aria-label="Accesos">
       <h2>Buscar</h2>
@@ -515,6 +609,7 @@
 
   <nav aria-label="Secciones del mando">
     <button type="button" class="nav-btn active" data-target="raton"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></svg>Ratón</button>
+    <button type="button" class="nav-btn" data-target="pantalla"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>Pantalla</button>
     <button type="button" class="nav-btn" data-target="accesos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>Accesos</button>
     <button type="button" class="nav-btn" data-target="teclado"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/></svg>Teclado</button>
     <button type="button" class="nav-btn" data-target="energia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg>Energía</button>
@@ -536,12 +631,153 @@ connect();
 const send = o => ws.readyState === 1 && ws.send(JSON.stringify(o));
 
 // ── Pestañas ──
+function syncScreenStream() {
+  const onScreen = document.getElementById("screen-pantalla").classList.contains("active");
+  const visible = document.visibilityState === "visible";
+  const img = document.getElementById("scr-img");
+  if (onScreen && visible) {
+    if (!img.getAttribute("src")) {
+      img.src = `/api/screen?t=${encodeURIComponent(token || "")}&_=${Date.now()}`;
+    }
+  } else if (img.getAttribute("src")) {
+    img.removeAttribute("src");
+  }
+}
+
 document.querySelectorAll(".nav-btn").forEach(b =>
   b.onclick = () => {
     document.querySelectorAll(".nav-btn").forEach(x => x.classList.toggle("active", x === b));
     document.querySelectorAll(".screen").forEach(s =>
       s.classList.toggle("active", s.id === "screen-" + b.dataset.target));
+    syncScreenStream();
+    if (b.dataset.target === "pantalla") requestAnimationFrame(fitScreen);
   });
+document.addEventListener("visibilitychange", syncScreenStream);
+
+// ── Pantalla (zoom, arrastre y tap = clic) ──
+const scrView = document.getElementById("scr-view");
+const scrImg = document.getElementById("scr-img");
+const scrZLabel = document.getElementById("scr-zlabel");
+const scrRClick = document.getElementById("scr-rclick");
+let scrScale = 1, scrX = 0, scrY = 0, scrNextRight = false;
+
+function baseFit() {
+  const vw = scrView.clientWidth, vh = scrView.clientHeight;
+  const nw = scrImg.naturalWidth || 16, nh = scrImg.naturalHeight || 9;
+  const fit = Math.min(vw / nw, vh / nh);
+  return { vw, vh, bw: nw * fit, bh: nh * fit };
+}
+
+function clampPan() {
+  const { vw, vh, bw, bh } = baseFit();
+  const sw = bw * scrScale, sh = bh * scrScale;
+  if (sw <= vw) scrX = (vw - sw) / 2;
+  else scrX = Math.min(0, Math.max(vw - sw, scrX));
+  if (sh <= vh) scrY = (vh - sh) / 2;
+  else scrY = Math.min(0, Math.max(vh - sh, scrY));
+}
+
+function applyScrTransform() {
+  const { bw, bh } = baseFit();
+  clampPan();
+  scrImg.style.width = bw + "px";
+  scrImg.style.height = bh + "px";
+  scrImg.style.transform = `translate(${scrX}px, ${scrY}px) scale(${scrScale})`;
+  scrZLabel.textContent = scrScale.toFixed(1) + "×";
+}
+
+function fitScreen() {
+  scrScale = 1;
+  scrX = 0;
+  scrY = 0;
+  applyScrTransform();
+}
+
+function zoomAround(newScale, cx, cy) {
+  const clamped = Math.min(5, Math.max(1, newScale));
+  const ratio = clamped / scrScale;
+  scrX = cx - (cx - scrX) * ratio;
+  scrY = cy - (cy - scrY) * ratio;
+  scrScale = clamped;
+  applyScrTransform();
+}
+
+scrImg.onload = () => { if (scrScale === 1) fitScreen(); };
+window.addEventListener("resize", () => { if (scrScale === 1) fitScreen(); else applyScrTransform(); });
+
+document.getElementById("scr-zin").onclick = () => zoomAround(scrScale * 1.4, scrView.clientWidth / 2, scrView.clientHeight / 2);
+document.getElementById("scr-zout").onclick = () => zoomAround(scrScale / 1.4, scrView.clientWidth / 2, scrView.clientHeight / 2);
+document.getElementById("scr-zreset").onclick = fitScreen;
+scrRClick.onclick = () => {
+  scrNextRight = !scrNextRight;
+  scrRClick.classList.toggle("armed", scrNextRight);
+};
+
+let scrMode = null, scrLastX = 0, scrLastY = 0, scrStartX = 0, scrStartY = 0, scrStartT = 0, scrMoved = false, scrPinchDist = 0;
+const touchDist = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+
+scrView.ontouchstart = e => {
+  if (e.touches.length === 1) {
+    const t = e.touches[0];
+    scrMode = "pan";
+    scrStartX = scrLastX = t.clientX;
+    scrStartY = scrLastY = t.clientY;
+    scrStartT = Date.now();
+    scrMoved = false;
+  } else if (e.touches.length === 2) {
+    scrMode = "pinch";
+    scrMoved = true;
+    scrPinchDist = touchDist(e.touches[0], e.touches[1]);
+  }
+};
+
+scrView.ontouchmove = e => {
+  e.preventDefault();
+  if (scrMode === "pan" && e.touches.length === 1) {
+    const t = e.touches[0];
+    if (Math.hypot(t.clientX - scrStartX, t.clientY - scrStartY) > 8) scrMoved = true;
+    scrX += t.clientX - scrLastX;
+    scrY += t.clientY - scrLastY;
+    scrLastX = t.clientX;
+    scrLastY = t.clientY;
+    applyScrTransform();
+  } else if (scrMode === "pinch" && e.touches.length === 2) {
+    const d = touchDist(e.touches[0], e.touches[1]);
+    if (scrPinchDist > 0) {
+      const rect = scrView.getBoundingClientRect();
+      const mx = (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left;
+      const my = (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top;
+      zoomAround(scrScale * (d / scrPinchDist), mx, my);
+    }
+    scrPinchDist = d;
+  }
+};
+
+scrView.ontouchend = e => {
+  if (scrMode === "pan" && !scrMoved && Date.now() - scrStartT < 300 && e.changedTouches.length === 1) {
+    const t = e.changedTouches[0];
+    const imgRect = scrImg.getBoundingClientRect();
+    if (imgRect.width > 0 && imgRect.height > 0) {
+      const rx = (t.clientX - imgRect.left) / imgRect.width;
+      const ry = (t.clientY - imgRect.top) / imgRect.height;
+      if (rx >= 0 && rx <= 1 && ry >= 0 && ry <= 1) {
+        send({ t: "tap_screen", rx, ry, right: scrNextRight });
+        if (scrNextRight) {
+          scrNextRight = false;
+          scrRClick.classList.remove("armed");
+        }
+        const vr = scrView.getBoundingClientRect();
+        const dot = document.createElement("span");
+        dot.className = "scr-tap";
+        dot.style.left = (t.clientX - vr.left) + "px";
+        dot.style.top = (t.clientY - vr.top) + "px";
+        scrView.append(dot);
+        setTimeout(() => dot.remove(), 360);
+      }
+    }
+  }
+  if (e.touches.length === 0) scrMode = null;
+};
 
 // ── Touchpad ──
 const pad = document.getElementById("pad");

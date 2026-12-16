@@ -1,7 +1,8 @@
 use axum::{
+    body::{Body, Bytes},
     extract::{ws::*, ConnectInfo, Form, Query, State},
-    http::StatusCode,
-    response::{Html, IntoResponse, Redirect},
+    http::{header, StatusCode},
+    response::{Html, IntoResponse, Redirect, Response},
     routing::{get, post},
     Json, Router,
 };
@@ -759,6 +760,13 @@ enum Msg {
     SearchOpen { i: usize, q: String },
     #[serde(rename = "open_url")]
     OpenUrl { url: String },
+    #[serde(rename = "tap_screen")]
+    TapScreen {
+        rx: f64,
+        ry: f64,
+        #[serde(default)]
+        right: bool,
+    },
     Power { a: String },
 }
 
@@ -802,6 +810,7 @@ async fn main() {
         .route("/api/items", get(items))
         .route("/api/searches", get(searches_list))
         .route("/api/search", get(search_exec))
+        .route("/api/screen", get(screen_stream))
         .route("/ws", get(ws))
         .with_state(app);
 
@@ -1262,6 +1271,76 @@ async fn search_exec(
     }
 }
 
+fn primary_monitor() -> Option<xcap::Monitor> {
+    let all = xcap::Monitor::all().ok()?;
+    all.iter()
+        .find(|m| m.is_primary().unwrap_or(false))
+        .cloned()
+        .or_else(|| all.into_iter().next())
+}
+
+async fn screen_stream(
+    State(a): State<Arc<App>>,
+    Query(q): Query<HashMap<String, String>>,
+) -> impl IntoResponse {
+    if !ok(&a, &q) {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
+    let (tx, rx) = tokio::sync::mpsc::channel::<Result<Bytes, std::convert::Infallible>>(2);
+    tokio::task::spawn_blocking(move || {
+        let Some(mon) = primary_monitor() else {
+            return;
+        };
+        let mut jpeg_buf: Vec<u8> = Vec::with_capacity(64 * 1024);
+        loop {
+            if tx.is_closed() {
+                break;
+            }
+            if let Ok(cap) = mon.capture_image() {
+                let w = cap.width();
+                let h = cap.height();
+                if let Some(rgba) = image::RgbaImage::from_raw(w, h, cap.into_raw()) {
+                    let dyn_img = image::DynamicImage::ImageRgba8(rgba);
+                    let scaled = if w > 960 {
+                        let new_h = ((h as u64 * 960) / w as u64).max(1) as u32;
+                        dyn_img.resize_exact(960, new_h, image::imageops::FilterType::Triangle)
+                    } else {
+                        dyn_img
+                    };
+                    let rgb = scaled.to_rgb8();
+                    jpeg_buf.clear();
+                    let mut enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg_buf, 60);
+                    if enc.encode_image(&rgb).is_ok() {
+                        let header = format!(
+                            "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: {}\r\n\r\n",
+                            jpeg_buf.len()
+                        );
+                        let mut frame = Vec::with_capacity(header.len() + jpeg_buf.len() + 2);
+                        frame.extend_from_slice(header.as_bytes());
+                        frame.extend_from_slice(&jpeg_buf);
+                        frame.extend_from_slice(b"\r\n");
+                        if tx.blocking_send(Ok(Bytes::from(frame))).is_err() {
+                            break;
+                        }
+                    }
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+    });
+
+    let stream = tokio_stream::wrappers::ReceiverStream::new(rx);
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(
+            header::CONTENT_TYPE,
+            "multipart/x-mixed-replace; boundary=frame",
+        )
+        .header(header::CACHE_CONTROL, "no-store, no-cache, must-revalidate")
+        .body(Body::from_stream(stream))
+        .unwrap()
+}
+
 async fn ws(
     w: WebSocketUpgrade,
     State(a): State<Arc<App>>,
@@ -1351,6 +1430,19 @@ fn handle(m: Msg, a: &App) {
             let u = url.trim();
             if u.starts_with("http://") || u.starts_with("https://") {
                 let _ = open::that(u);
+            }
+        }
+        Msg::TapScreen { rx, ry, right } => {
+            if let Some(mon) = primary_monitor() {
+                if let (Ok(mx), Ok(my), Ok(mw), Ok(mh)) =
+                    (mon.x(), mon.y(), mon.width(), mon.height())
+                {
+                    let abs_x = mx + (rx.clamp(0.0, 1.0) * mw as f64).round() as i32;
+                    let abs_y = my + (ry.clamp(0.0, 1.0) * mh as f64).round() as i32;
+                    let _ = e.move_mouse(abs_x, abs_y, Coordinate::Abs);
+                    let btn = if right { Button::Right } else { Button::Left };
+                    let _ = e.button(btn, Direction::Click);
+                }
             }
         }
         Msg::Power { a: act } => {
