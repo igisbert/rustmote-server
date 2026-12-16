@@ -570,9 +570,9 @@ async fn setup_save(
     let qr = qr_section(&a);
     Html(format!(
         "<!doctype html><html lang=\"es\"><meta charset=\"utf-8\"><title>Mando — guardado</title>\
-         <style>body{{font-family:system-ui;background:#161513;color:#ece7dd;display:grid;place-items:center;min-height:100dvh;margin:0;padding:20px}}\
-         .qr{{text-align:center}} .qr pre{{display:inline-block;background:#ece7dd;color:#161513;padding:16px;border-radius:12px;\
-         font-family:ui-monospace,Consolas,monospace;font-size:10px;line-height:1;overflow-x:auto}} a{{color:#d9a441}}</style>\
+         <style>body{{font-family:system-ui;background:#000000;color:#f0f0f0;display:grid;place-items:center;min-height:100dvh;margin:0;padding:20px}}\
+         .qr{{text-align:center}} .qr pre{{display:inline-block;background:#f0f0f0;color:#000000;padding:18px;border-radius:16px;\
+         font-family:ui-monospace,Consolas,monospace;font-size:10px;line-height:1;overflow-x:auto}} a{{color:#9281f7;text-underline-offset:3px}}</style>\
          <body><main><h1>Guardado</h1><p>Token: <code>{token}</code></p><p>Puerto guardado: {}</p><p>{restart}</p>{qr}\
          <p><a href=\"/setup\">Volver a configuración</a></p></main></body></html>",
         form.port

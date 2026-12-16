@@ -6,12 +6,48 @@
 <title>Mando</title>
 <!-- Icons: Lucide (ISC License), official SVGs inlined so they ship inside the exe. -->
 <style>
+  :root {
+    /* Resend reference, adapted: colors/radii/spacing only, system fonts. */
+    --bg: #000000;
+    --bg-inset: #000000;
+    --surface: #000000;
+    --surface-2: #0b0e14;
+    --surface-3: #11151c;
+    --line: #292d30;
+    --text: #f0f0f0;
+    --strong: #ffffff;
+    --muted: #a1a4a5;
+    --smoke: #abafb4;
+    --iron: #6e727a;
+    --accent: #9281f7;
+    --accent-hover: #baa7ff;
+    --accent-strong: #9281f7;
+    --accent-dim: rgb(146 129 247 / .16);
+    --signal: #3b9eff;
+    --sky: #70b8ff;
+    --blue-dim: rgb(59 158 255 / .12);
+    --danger-bg: rgb(255 100 101 / .08);
+    --danger-line: #7a3f3d;
+    --danger-text: #ff9592;
+    --danger-solid: rgb(255 100 101 / .18);
+    --danger: #ff9592;
+    --success: #3ad389;
+    --success-dim: rgb(58 211 137 / .12);
+    --radius: 6px;
+    --radius-lg: 16px;
+    color-scheme: dark;
+  }
+
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  ::selection { background: var(--accent); color: var(--bg); }
+
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
   body {
     margin: 0;
-    background: #161513;
-    color: #ece7dd;
+    background: var(--bg);
+    color: var(--text);
     font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
     display: flex;
     flex-direction: column;
@@ -28,15 +64,26 @@
     h1 {
       margin: 0;
       font-size: 18px;
-      font-weight: 800;
-      letter-spacing: .14em;
+      font-weight: 600;
+      letter-spacing: -.02em;
+      color: var(--strong);
     }
 
     #status {
       font-size: 12px;
-      color: #a79f92;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+      border: 1px solid var(--line);
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 4px 10px;
 
-      &.on { color: #8bc34a; }
+      &.on {
+        color: var(--success);
+        background: var(--success-dim);
+        border-color: color-mix(in srgb, var(--success) 45%, var(--line));
+      }
     }
   }
 
@@ -54,39 +101,50 @@
     overflow-y: auto;
     padding: 0 12px 12px;
 
-    &.active { display: flex; flex-direction: column; }
+    &.active { display: flex; flex-direction: column; animation: screen-in .18s ease-out; }
     &#screen-raton { overflow: hidden; }
+
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+  }
+
+  @keyframes screen-in {
+    from { opacity: .35; transform: translateY(4px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .screen.active { animation: none; }
+    button, .nav-btn { transition: none; }
   }
 
   section h2 {
-    margin: 10px 2px 6px;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: .16em;
+    margin: 16px 2px 8px;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: .08em;
     text-transform: uppercase;
-    color: #a79f92;
+    color: var(--muted);
   }
 
   #pad {
     flex: 1 1 160px;
     min-height: 120px;
-    background: #211f1d;
-    border: 1px solid #35312d;
-    border-radius: 18px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
     touch-action: none;
     display: grid;
     place-items: center;
-    color: #6e675c;
+    color: var(--muted);
     font-size: 13px;
     letter-spacing: .18em;
     text-transform: uppercase;
     user-select: none;
 
-    /* subtle dot texture so the pad reads as a surface, not a blank box */
-    background-image: radial-gradient(#2e2a26 1px, transparent 1px);
-    background-size: 18px 18px;
+    /* flat black pad: the hairline border is the surface */
 
-    &:active { border-color: #d9a441; }
+    &:active { border-color: var(--accent); }
   }
 
   .row {
@@ -99,22 +157,30 @@
   .row--2 { grid-template-columns: 1fr 1fr; }
 
   button {
-    padding: 13px 4px;
+    min-height: 48px;
+    padding: 12px 6px;
     font-size: 15px;
+    font-weight: 500;
     font-family: inherit;
-    border: 1px solid #35312d;
-    border-bottom-width: 3px;
-    border-radius: 12px;
-    background: #262320;
-    color: #ece7dd;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    color: var(--strong);
     cursor: pointer;
+    transition: background-color .15s ease-out, border-color .15s ease-out, transform .15s ease-out;
 
-    svg { width: 20px; height: 20px; vertical-align: -4px; }
+    svg { width: 21px; height: 21px; vertical-align: -5px; }
 
     &:active {
-      background: #35312d;
-      border-bottom-width: 1px;
-      transform: translateY(2px);
+      background: var(--surface-3);
+      transform: translateY(1px);
+    }
+  }
+
+  @media (hover: hover) {
+    button:hover {
+      background: var(--surface-3);
+      border-color: var(--strong);
     }
   }
 
@@ -131,7 +197,7 @@
     }
   }
 
-  .hint { color: #6e675c; font-size: 13px; line-height: 1.5; padding: 0 2px; }
+  .hint { color: var(--muted); font-size: 13px; line-height: 1.5; padding: 0 2px; }
 
   /* ── Teclado ── */
   .row--text {
@@ -146,22 +212,26 @@
     padding: 12px;
     font-size: 16px;
     font-family: inherit;
-    border-radius: 12px;
-    border: 1px solid #35312d;
-    background: #1e1c1a;
-    color: #ece7dd;
+    border-radius: var(--radius);
+    border: 1px solid var(--line);
+    background: var(--bg-inset);
+    color: var(--text);
+    caret-color: var(--accent);
 
-    &::placeholder { color: #6e675c; }
-    &:focus { outline: 2px solid #d9a441; outline-offset: 0; }
+    &::placeholder { color: var(--muted); }
+    &:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
   }
 
   #send {
     flex: 0 0 auto;
     padding-inline: 18px;
-    background: #d9a441;
-    border-color: #b9872e;
-    color: #161513;
-    font-weight: 700;
+    background: transparent;
+    border-color: var(--line);
+    color: var(--strong);
+    font-weight: 600;
+
+    &:hover { background: var(--surface-2); border-color: var(--strong); }
+    &:active { background: var(--surface-3); }
   }
 
   .keys {
@@ -174,21 +244,22 @@
 
   /* ── Energía: zona peligrosa, alejada y con doble toque ── */
   .power-btn {
-    padding: 22px 12px;
+    min-height: 60px;
+    padding: 20px 12px;
     font-size: 17px;
     font-weight: 700;
-    background: #33201f;
-    border-color: #5a2e2a;
-    color: #f0b8b0;
+    border-radius: var(--radius-lg);
+    background: var(--danger-bg);
+    border-color: var(--danger-line);
+    color: var(--danger-text);
     margin-top: 10px;
 
     svg { width: 22px; height: 22px; vertical-align: -5px; margin-right: 6px; }
 
     &.armed {
-      background: #a33b2e;
-      border-color: #d96a5a;
-      border-bottom-width: 3px;
-      color: #fff;
+      background: var(--danger-solid);
+      border-color: var(--danger-text);
+      color: var(--danger-text);
     }
   }
 
@@ -196,8 +267,8 @@
   nav {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    background: #1e1c1a;
-    border-top: 1px solid #35312d;
+    background: var(--surface);
+    border-top: 1px solid var(--line);
     padding-bottom: env(safe-area-inset-bottom);
 
     .nav-btn {
@@ -210,23 +281,24 @@
       border: 0;
       border-radius: 0;
       background: transparent;
-      color: #a79f92;
-      border-top: 3px solid transparent;
+      color: var(--muted);
+      box-shadow: none;
+      transition: background-color .15s ease-out, color .15s ease-out;
 
       svg { width: 22px; height: 22px; }
 
       &.active {
-        color: #d9a441;
-        border-top-color: #d9a441;
+        color: var(--sky);
+        background: var(--blue-dim);
         transform: none;
       }
 
       /* Energía en rojo para distinguirla sin gritar */
       &[data-target="energia"] {
-        &.active { color: #e07a6a; border-top-color: #a33b2e; }
+        &.active { color: var(--danger-text); background: rgb(224 101 79 / .13); }
       }
 
-      &:active { background: #262320; transform: none; }
+      &:active { background: var(--surface-2); transform: none; }
     }
   }
 </style>
