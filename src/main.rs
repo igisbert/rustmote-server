@@ -125,10 +125,9 @@ enum Msg {
 async fn main() {
     let (cfg, config_path) = load_config();
     let port = cfg.port;
-    let token = cfg.token.clone();
     let app = Arc::new(App {
         items: cfg.items,
-        token: Mutex::new(token.clone()),
+        token: Mutex::new(cfg.token),
         port: Mutex::new(port),
         bound_port: port,
         config_path,
@@ -136,25 +135,10 @@ async fn main() {
     });
 
     // Local setup page: only reachable from this PC (loopback), where the
-    // owner picks the token. The mobile URL then uses that token.
+    // owner picks the token and scans the QR shown on that same page.
+    // The terminal never prints the QR: when this runs from the system
+    // tray there is no terminal to look at.
     println!("Configuración en este PC: http://127.0.0.1:{port}/setup");
-    if token_is_set(&token) {
-        // QR + URL en consola para abrirla rápido desde el móvil
-        let url = format!(
-            "http://{}:{}/?t={token}",
-            local_ip_address::local_ip().unwrap(),
-            port,
-        );
-        qrcode::QrCode::new(&url)
-            .unwrap()
-            .render::<qrcode::render::unicode::Dense1x2>()
-            .build()
-            .lines()
-            .for_each(|l| println!("{l}"));
-        println!("{url}");
-    } else {
-        println!("Token sin configurar: elígelo en la página local de arriba.");
-    }
 
     let router = Router::new()
         .route("/", get(index))
@@ -172,6 +156,32 @@ async fn main() {
 fn ok(app: &App, q: &HashMap<String, String>) -> bool {
     let token = app.token.lock().unwrap();
     token_is_set(&token) && q.get("t") == Some(&*token)
+}
+
+// QR for the phone as an HTML block, rendered on the setup page itself:
+// that page is where the token is chosen, so it is the first place that
+// can know a valid mobile URL. Uses the port the server is actually
+// listening on; after a port change + restart it regenerates there.
+fn qr_section(app: &App) -> String {
+    let token = app.token.lock().unwrap().clone();
+    if !token_is_set(&token) {
+        return String::new();
+    }
+    let Ok(ip) = local_ip_address::local_ip() else {
+        return String::new();
+    };
+    let url = format!("http://{ip}:{}/?t={token}", app.bound_port);
+    let Ok(qr) = qrcode::QrCode::new(&url) else {
+        return String::new();
+    };
+    let art = qr
+        .render::<qrcode::render::unicode::Dense1x2>()
+        .quiet_zone(true)
+        .build();
+    format!(
+        "<section class=\"qr\"><h2>QR para el móvil</h2><pre>{art}</pre>\
+         <p>En el móvil, en la misma Wi-Fi, abre:<br><a href=\"{url}\">{url}</a></p></section>"
+    )
 }
 
 async fn index(
@@ -192,15 +202,16 @@ async fn setup_form(
     if !addr.ip().is_loopback() {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let token = a.token.lock().unwrap();
-    let (state, required) = if token_is_set(&token) {
+    let is_set = token_is_set(&a.token.lock().unwrap());
+    let (state, required) = if is_set {
         ("Token ya configurado: déjalo vacío para no cambiarlo.", "")
     } else {
-        ("Token sin configurar: elige uno.", "required")
+        ("Sin token todavía: elige uno y el QR aparecerá aquí mismo.", "required")
     };
     let html = include_str!("../web/setup.html")
         .replace("__STATE__", state)
         .replace("__REQUIRED__", required)
+        .replace("__QR__", &qr_section(&a))
         .replace("__PORT__", &a.port.lock().unwrap().to_string());
     Html(html).into_response()
 }
@@ -259,15 +270,18 @@ async fn setup_save(
     *a.port.lock().unwrap() = form.port;
 
     let restart = if form.port != a.bound_port {
-        "El puerto cambió: reinicia el programa para usar el puerto nuevo."
+        "El puerto cambió: reinicia el programa para usar el puerto nuevo; al volver a abrir esta página verás el QR actualizado."
     } else {
         "Ya puedes usar el token nuevo desde el móvil, sin reiniciar."
     };
+    let qr = qr_section(&a);
     Html(format!(
         "<!doctype html><html lang=\"es\"><meta charset=\"utf-8\"><title>Mando — guardado</title>\
-         <body style=\"font-family:system-ui;background:#161513;color:#ece7dd;display:grid;place-items:center;min-height:100dvh;margin:0\">\
-         <main><h1>Guardado</h1><p>Token: <code>{token}</code></p><p>Puerto: {}</p><p>{restart}</p>\
-         <p><a style=\"color:#d9a441\" href=\"/setup\">Volver a configuración</a></p></main></body></html>",
+         <style>body{{font-family:system-ui;background:#161513;color:#ece7dd;display:grid;place-items:center;min-height:100dvh;margin:0;padding:20px}}\
+         .qr{{text-align:center}} .qr pre{{display:inline-block;background:#ece7dd;color:#161513;padding:16px;border-radius:12px;\
+         font-family:ui-monospace,Consolas,monospace;font-size:10px;line-height:1;overflow-x:auto}} a{{color:#d9a441}}</style>\
+         <body><main><h1>Guardado</h1><p>Token: <code>{token}</code></p><p>Puerto guardado: {}</p><p>{restart}</p>{qr}\
+         <p><a href=\"/setup\">Volver a configuración</a></p></main></body></html>",
         form.port
     ))
     .into_response()

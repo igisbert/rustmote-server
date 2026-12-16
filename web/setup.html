@@ -69,6 +69,25 @@
     }
 
     .note { font-size: 13px; color: #6e675c; margin-top: 14px; }
+
+    .qr {
+      margin-top: 24px;
+      text-align: center;
+
+      pre {
+        display: inline-block;
+        background: #ece7dd;
+        color: #161513;
+        padding: 16px;
+        border-radius: 12px;
+        font-family: ui-monospace, Consolas, monospace;
+        font-size: 10px;
+        line-height: 1;
+        overflow-x: auto;
+      }
+
+      a { color: #d9a441; word-break: break-all; }
+    }
   }
 </style>
 </head>
@@ -86,6 +105,8 @@
 
       <button type="submit">Guardar</button>
     </form>
+
+    __QR__
 
     <p class="note">Para el uso diario usa un token largo y aleatorio. `1234` solo para probar en tu red local.</p>
   </main>
