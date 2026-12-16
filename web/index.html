@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Mando</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    margin: 0;
+    background: #161513;
+    color: #ece7dd;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 14px 16px 10px;
+
+    h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: .14em;
+    }
+
+    #status {
+      font-size: 12px;
+      color: #a79f92;
+
+      &.on { color: #8bc34a; }
+    }
+  }
+
+  main {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 0 12px 12px;
+  }
+
+  #pad {
+    flex: 1 1 180px;
+    min-height: 150px;
+    background: #211f1d;
+    border: 1px solid #35312d;
+    border-radius: 18px;
+    touch-action: none;
+    display: grid;
+    place-items: center;
+    color: #6e675c;
+    font-size: 13px;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    user-select: none;
+
+    /* subtle dot texture so the pad reads as a surface, not a blank box */
+    background-image: radial-gradient(#2e2a26 1px, transparent 1px);
+    background-size: 18px 18px;
+
+    &:active { border-color: #d9a441; }
+  }
+
+  section {
+    h2 {
+      margin: 6px 2px 6px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .16em;
+      text-transform: uppercase;
+      color: #a79f92;
+    }
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+
+  .row--text {
+    display: flex;
+    gap: 8px;
+  }
+
+  button {
+    padding: 13px 4px;
+    font-size: 15px;
+    font-family: inherit;
+    border: 1px solid #35312d;
+    border-bottom-width: 3px;
+    border-radius: 12px;
+    background: #262320;
+    color: #ece7dd;
+    cursor: pointer;
+
+    &:active {
+      background: #35312d;
+      border-bottom-width: 1px;
+      transform: translateY(2px);
+    }
+  }
+
+  #txt {
+    flex: 1;
+    min-width: 0;
+    padding: 12px;
+    font-size: 16px;
+    font-family: inherit;
+    border-radius: 12px;
+    border: 1px solid #35312d;
+    background: #1e1c1a;
+    color: #ece7dd;
+
+    &::placeholder { color: #6e675c; }
+    &:focus { outline: 2px solid #d9a441; outline-offset: 0; }
+  }
+
+  #send {
+    flex: 0 0 auto;
+    padding-inline: 18px;
+    background: #d9a441;
+    border-color: #b9872e;
+    color: #161513;
+    font-weight: 700;
+  }
+
+  #grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+
+    button {
+      padding: 16px 6px;
+      font-size: 14px;
+      line-height: 1.35;
+    }
+  }
+
+  .danger {
+    background: #33201f;
+    border-color: #5a2e2a;
+    color: #f0b8b0;
+  }
+</style>
+</head>
+<body>
+  <header>
+    <h1>MANDO</h1>
+    <span id="status">conectando…</span>
+  </header>
+
+  <main>
+    <div id="pad">touchpad</div>
+
+    <section>
+      <h2>Reproducción</h2>
+      <div class="row">
+        <button data-k="playpause">⏯</button>
+        <button data-k="prev">⏮</button>
+        <button data-k="next">⏭</button>
+        <button data-k="mute">🔇</button>
+        <button data-k="voldown">🔉</button>
+        <button data-k="volup">🔊</button>
+        <button data-k="left">⏪</button>
+        <button data-k="right">⏩</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Teclas</h2>
+      <div class="row">
+        <button data-k="space">Espacio</button>
+        <button data-k="f">Pantalla comp.</button>
+        <button data-k="esc">Esc</button>
+        <button data-k="enter">Enter</button>
+        <button id="rclick">Clic dcho.</button>
+        <button data-k="backspace">⌫</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Escribir / dictar</h2>
+      <div class="row--text">
+        <input id="txt" placeholder="Escribe o dicta con el teclado…" autocomplete="off">
+        <button id="send">Enviar</button>
+      </div>
+    </section>
+
+    <section>
+      <h2>Accesos</h2>
+      <div id="grid"></div>
+    </section>
+
+    <div class="row" style="grid-template-columns: 1fr 1fr;">
+      <button class="danger" id="sleep">Suspender</button>
+      <button class="danger" id="off">Apagar</button>
+    </div>
+  </main>
+
+<script>
+const token = new URLSearchParams(location.search).get("t");
+const proto = location.protocol === "https:" ? "wss" : "ws";
+const statusEl = document.getElementById("status");
+let ws;
+function connect() {
+  statusEl.textContent = "conectando…";
+  statusEl.className = "";
+  ws = new WebSocket(`${proto}://${location.host}/ws?t=${token}`);
+  ws.onopen = () => { statusEl.textContent = "conectado"; statusEl.className = "on"; };
+  ws.onclose = () => { statusEl.textContent = "sin conexión — reintentando"; statusEl.className = ""; setTimeout(connect, 1000); }; // reconexión automática
+}
+connect();
+const send = o => ws.readyState === 1 && ws.send(JSON.stringify(o));
+
+// ── Touchpad ──
+const pad = document.getElementById("pad");
+let last, moved, t0;
+pad.ontouchstart = e => { last = e.touches[0]; moved = false; t0 = Date.now(); };
+pad.ontouchmove = e => {
+  e.preventDefault();
+  const t = e.touches[0];
+  const dx = t.clientX - last.clientX, dy = t.clientY - last.clientY;
+  if (e.touches.length === 2) send({ t: "scroll", dy: Math.round(-dy * 0.3) });
+  else send({ t: "move", dx: Math.round(dx * 1.8), dy: Math.round(dy * 1.8) });
+  last = t; moved = true;
+};
+pad.ontouchend = () => {
+  if (!moved && Date.now() - t0 < 250) send({ t: "click", b: "left" });
+};
+document.getElementById("rclick").onclick = () => send({ t: "click", b: "right" });
+
+// ── Teclas ──
+document.querySelectorAll("[data-k]").forEach(b =>
+  b.onclick = () => send({ t: "key", k: b.dataset.k }));
+
+// ── Texto (escribir o dictar con el teclado del móvil) ──
+const txt = document.getElementById("txt");
+function sendText() {
+  if (!txt.value) return;
+  send({ t: "text", s: txt.value });
+  txt.value = "";
+}
+document.getElementById("send").onclick = sendText;
+txt.onkeydown = e => { if (e.key === "Enter") sendText(); };
+
+// ── Iconos ──
+fetch(`/api/items?t=${token}`).then(r => r.json()).then(items =>
+  items.forEach((it, i) => {
+    const b = document.createElement("button");
+    b.textContent = `${it.icon} ${it.name}`;
+    b.onclick = () => send({ t: "launch", i });
+    document.getElementById("grid").append(b);
+  }));
+
+// ── Energía ──
+document.getElementById("off").onclick = () => {
+  if (confirm("¿Apagar el PC?")) send({ t: "power", a: "shutdown" });
+};
+document.getElementById("sleep").onclick = () => send({ t: "power", a: "sleep" });
+</script>
+</body>
+</html>

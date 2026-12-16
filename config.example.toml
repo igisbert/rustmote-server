@@ -1,0 +1,19 @@
+# Copy this file to config.toml and set your own token and port.
+# config.toml is git-ignored so your real token is never committed.
+token = "pon-aqui-un-token-largo-y-aleatorio"
+port = 48173
+
+[[items]]
+name = "YouTube"
+icon = "▶️"
+url = "https://youtube.com"
+
+[[items]]
+name = "Spotify"
+icon = "🎵"
+cmd = "spotify.exe"
+
+[[items]]
+name = "Netflix"
+icon = "🎬"
+url = "https://netflix.com"
