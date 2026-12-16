@@ -1303,7 +1303,7 @@ async fn screen_stream(
                     let dyn_img = image::DynamicImage::ImageRgba8(rgba);
                     let scaled = if w > 960 {
                         let new_h = ((h as u64 * 960) / w as u64).max(1) as u32;
-                        dyn_img.resize_exact(960, new_h, image::imageops::FilterType::Triangle)
+                        dyn_img.resize_exact(960, new_h, image::imageops::FilterType::Nearest)
                     } else {
                         dyn_img
                     };
@@ -1325,7 +1325,7 @@ async fn screen_stream(
                     }
                 }
             }
-            std::thread::sleep(std::time::Duration::from_millis(100));
+            std::thread::sleep(std::time::Duration::from_millis(30));
         }
     });
 
