@@ -672,6 +672,15 @@ function connect() {
   statusEl.className = "";
   ws = new WebSocket(`${proto}://${location.host}/ws?t=${token}`);
   ws.onopen = () => { statusEl.textContent = "conectado"; statusEl.className = "on"; };
+  ws.onmessage = e => {
+    try {
+      const m = JSON.parse(e.data);
+      if (m.t === "sync") {
+        loadItems();
+        loadSearches();
+      }
+    } catch {}
+  };
   ws.onclose = () => { statusEl.textContent = "sin conexión — reintentando"; statusEl.className = ""; setTimeout(connect, 1000); }; // reconexión automática
 }
 connect();
@@ -904,18 +913,24 @@ document.getElementById("send").onclick = sendText;
 txt.onkeydown = e => { if (e.key === "Enter") sendText(); };
 
 // ── Iconos ──
-fetch(`/api/items?t=${token}`).then(r => r.json()).then(items =>
-  items.forEach((it, i) => {
-    const b = document.createElement("button");
-    const iconSpan = document.createElement("span");
-    iconSpan.className = "launcher-icon";
-    iconSpan.innerHTML = it.iconSvg || "";
-    const label = document.createElement("span");
-    label.textContent = it.name;
-    b.append(iconSpan, label);
-    b.onclick = () => send({ t: "launch", i });
-    document.getElementById("grid").append(b);
-  }));
+function loadItems() {
+  fetch(`/api/items?t=${encodeURIComponent(token || "")}`).then(r => r.json()).then(items => {
+    const grid = document.getElementById("grid");
+    grid.innerHTML = "";
+    items.forEach((it, i) => {
+      const b = document.createElement("button");
+      const iconSpan = document.createElement("span");
+      iconSpan.className = "launcher-icon";
+      iconSpan.innerHTML = it.iconSvg || "";
+      const label = document.createElement("span");
+      label.textContent = it.name;
+      b.append(iconSpan, label);
+      b.onclick = () => send({ t: "launch", i });
+      grid.append(b);
+    });
+  });
+}
+loadItems();
 
 // ── Buscador rápido ──
 const searchInput = document.getElementById("search-q");
@@ -1010,21 +1025,25 @@ async function runSearch(i) {
   }
 }
 
-fetch(`/api/searches?t=${token}`).then(r => r.json()).then(list => {
-  searchTargets = list;
-  list.forEach((s, i) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    const iconSpan = document.createElement("span");
-    iconSpan.className = "launcher-icon";
-    iconSpan.innerHTML = s.iconSvg || "";
-    const label = document.createElement("span");
-    label.textContent = s.name;
-    b.append(iconSpan, label);
-    b.onclick = () => runSearch(i);
-    searchBtns.append(b);
+function loadSearches() {
+  fetch(`/api/searches?t=${encodeURIComponent(token || "")}`).then(r => r.json()).then(list => {
+    searchTargets = list;
+    searchBtns.innerHTML = "";
+    list.forEach((s, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      const iconSpan = document.createElement("span");
+      iconSpan.className = "launcher-icon";
+      iconSpan.innerHTML = s.iconSvg || "";
+      const label = document.createElement("span");
+      label.textContent = s.name;
+      b.append(iconSpan, label);
+      b.onclick = () => runSearch(i);
+      searchBtns.append(b);
+    });
   });
-});
+}
+loadSearches();
 
 searchInput.addEventListener("keydown", e => {
   if (e.key === "Enter" && searchTargets.length > 0) {

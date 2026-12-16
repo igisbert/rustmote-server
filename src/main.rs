@@ -68,6 +68,7 @@ struct App {
     config_path: PathBuf,
     enigo: Mutex<Enigo>,
     http: reqwest::Client,
+    events: tokio::sync::broadcast::Sender<&'static str>,
 }
 
 #[derive(Deserialize)]
@@ -779,6 +780,7 @@ async fn main() {
         let keys: Vec<&str> = custom_icons.iter().map(|c| c.key.as_str()).collect();
         println!("Iconos propios cargados (icons/): {}", keys.join(", "));
     }
+    let (events, _) = tokio::sync::broadcast::channel(16);
     let app = Arc::new(App {
         items: Mutex::new(cfg.items),
         searches: Mutex::new(cfg.searches),
@@ -789,6 +791,7 @@ async fn main() {
         config_path,
         enigo: Mutex::new(Enigo::new(&Settings::default()).unwrap()),
         http: reqwest::Client::new(),
+        events,
     });
 
     // Local setup page: only reachable from this PC (loopback), where the
@@ -939,7 +942,10 @@ fn bad_request(msg: &str) -> axum::response::Response {
 
 fn persist_or_500(a: &App, backup: Vec<Item>) -> axum::response::Response {
     match persist_config(a) {
-        Ok(()) => Redirect::to("/setup#accesos").into_response(),
+        Ok(()) => {
+            let _ = a.events.send("sync");
+            Redirect::to("/setup#accesos").into_response()
+        }
         Err(_) => {
             *a.items.lock().unwrap() = backup;
             (
@@ -1045,7 +1051,10 @@ async fn item_quick(
 
 fn persist_searches_or_500(a: &App, backup: Vec<SearchTarget>) -> axum::response::Response {
     match persist_config(a) {
-        Ok(()) => Redirect::to("/setup#buscadores").into_response(),
+        Ok(()) => {
+            let _ = a.events.send("sync");
+            Redirect::to("/setup#buscadores").into_response()
+        }
         Err(_) => {
             *a.searches.lock().unwrap() = backup;
             (
@@ -1356,9 +1365,27 @@ async fn ws(
         return StatusCode::UNAUTHORIZED.into_response();
     }
     w.on_upgrade(move |mut s| async move {
-        while let Some(Ok(Message::Text(t))) = s.recv().await {
-            if let Ok(m) = serde_json::from_str::<Msg>(&t) {
-                handle(m, &a);
+        let mut rx = a.events.subscribe();
+        loop {
+            tokio::select! {
+                incoming = s.recv() => {
+                    match incoming {
+                        Some(Ok(Message::Text(t))) => {
+                            if let Ok(m) = serde_json::from_str::<Msg>(&t) {
+                                handle(m, &a);
+                            }
+                        }
+                        Some(Ok(_)) => {}
+                        _ => break,
+                    }
+                }
+                ev = rx.recv() => {
+                    if matches!(ev, Ok("sync")) {
+                        if s.send(Message::Text("{\"t\":\"sync\"}".into())).await.is_err() {
+                            break;
+                        }
+                    }
+                }
             }
         }
     })
