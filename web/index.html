@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>Mando</title>
+<!-- Icons: Lucide (ISC License), official SVGs inlined so they ship inside the exe. -->
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
@@ -108,6 +109,8 @@
     color: #ece7dd;
     cursor: pointer;
 
+    svg { width: 20px; height: 20px; vertical-align: -4px; }
+
     &:active {
       background: #35312d;
       border-bottom-width: 1px;
@@ -179,6 +182,8 @@
     color: #f0b8b0;
     margin-top: 10px;
 
+    svg { width: 22px; height: 22px; vertical-align: -5px; margin-right: 6px; }
+
     &.armed {
       background: #a33b2e;
       border-color: #d96a5a;
@@ -208,7 +213,7 @@
       color: #a79f92;
       border-top: 3px solid transparent;
 
-      .icon { font-size: 19px; line-height: 1.2; }
+      svg { width: 22px; height: 22px; }
 
       &.active {
         color: #d9a441;
@@ -244,14 +249,14 @@
 
       <h2>Media</h2>
       <div class="row" style="margin-top: 0;">
-        <button data-k="prev">⏮</button>
-        <button data-k="playpause">⏯</button>
-        <button data-k="next">⏭</button>
-        <button data-k="mute">🔇</button>
-        <button data-k="voldown">🔉</button>
-        <button data-k="volup">🔊</button>
-        <button data-k="left">⏪</button>
-        <button data-k="right">⏩</button>
+        <button data-k="prev" aria-label="Anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432z"/><path d="M3 20V4"/></svg></button>
+        <button data-k="playpause" aria-label="Reproducir o pausar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></svg></button>
+        <button data-k="next" aria-label="Siguiente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4v16"/><path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"/></svg></button>
+        <button data-k="mute" aria-label="Silenciar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z"/><path d="m16.5 14.5 5-5"/><path d="m16.5 9.5 5 5"/></svg></button>
+        <button data-k="voldown" aria-label="Bajar volumen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/></svg></button>
+        <button data-k="volup" aria-label="Subir volumen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></svg></button>
+        <button data-k="left" aria-label="Retroceder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6a2 2 0 0 0-3.414-1.414l-6 6a2 2 0 0 0 0 2.828l6 6A2 2 0 0 0 12 18z"/><path d="M22 6a2 2 0 0 0-3.414-1.414l-6 6a2 2 0 0 0 0 2.828l6 6A2 2 0 0 0 22 18z"/></svg></button>
+        <button data-k="right" aria-label="Adelantar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6a2 2 0 0 1 3.414-1.414l6 6a2 2 0 0 1 0 2.828l-6 6A2 2 0 0 1 12 18z"/><path d="M2 6a2 2 0 0 1 3.414-1.414l6 6a2 2 0 0 1 0 2.828l-6 6A2 2 0 0 1 2 18z"/></svg></button>
       </div>
     </section>
 
@@ -274,10 +279,10 @@
       <div class="keys">
         <button data-k="esc">Esc</button>
         <button data-k="enter">Enter</button>
-        <button data-k="backspace">⌫</button>
-        <button data-k="left">←</button>
-        <button data-k="right">→</button>
-        <button data-k="f">Pantalla comp.</button>
+        <button data-k="backspace" aria-label="Retroceso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5a2 2 0 0 0-1.344.519l-6.328 5.74a1 1 0 0 0 0 1.481l6.328 5.741A2 2 0 0 0 10 19h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z"/><path d="m12 9 6 6"/><path d="m18 9-6 6"/></svg></button>
+        <button data-k="left" aria-label="Cursor a la izquierda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
+        <button data-k="right" aria-label="Cursor a la derecha"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></button>
+        <button data-k="f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg> Pantalla comp.</button>
         <button class="wide" data-k="space">Espacio</button>
       </div>
     </section>
@@ -286,16 +291,16 @@
     <section class="screen" id="screen-energia" aria-label="Energía">
       <h2>Energía</h2>
       <p class="hint">Zona delicada: estos botones exigen un segundo toque para ejecutarse. Nada de apagar el equipo por accidente mientras mueves el ratón.</p>
-      <button class="power-btn" id="sleep">⏾ Suspender</button>
-      <button class="power-btn" id="off">⏻ Apagar el equipo</button>
+      <button class="power-btn" id="sleep"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>Suspender</button>
+      <button class="power-btn" id="off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg>Apagar el equipo</button>
     </section>
   </main>
 
   <nav aria-label="Secciones del mando">
-    <button type="button" class="nav-btn active" data-target="raton"><span class="icon">🖱️</span>Ratón</button>
-    <button type="button" class="nav-btn" data-target="accesos"><span class="icon">▶️</span>Accesos</button>
-    <button type="button" class="nav-btn" data-target="teclado"><span class="icon">⌨️</span>Teclado</button>
-    <button type="button" class="nav-btn" data-target="energia"><span class="icon">⏻</span>Energía</button>
+    <button type="button" class="nav-btn active" data-target="raton"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></svg>Ratón</button>
+    <button type="button" class="nav-btn" data-target="accesos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>Accesos</button>
+    <button type="button" class="nav-btn" data-target="teclado"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/></svg>Teclado</button>
+    <button type="button" class="nav-btn" data-target="energia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg>Energía</button>
   </nav>
 
 <script>
@@ -364,12 +369,12 @@ fetch(`/api/items?t=${token}`).then(r => r.json()).then(items =>
 
 // ── Energía: doble toque. El primero arma (y avisa), el segundo ejecuta. ──
 function armable(btn, action, msg) {
-  const original = btn.textContent;
+  const original = btn.innerHTML; // keep the inline SVG icon intact
   let timer;
   const disarm = () => {
     clearTimeout(timer);
     btn.classList.remove("armed");
-    btn.textContent = original;
+    btn.innerHTML = original;
     delete btn.dataset.armed;
   };
   btn.onclick = () => {
