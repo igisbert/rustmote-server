@@ -106,12 +106,15 @@ struct SearchForm {
 // (name, icon key, url_template with {q}, results_in_mobile)
 const SEARCH_PRESETS: &[(&str, &str, &str, bool)] = &[
     ("YouTube", "youtube", "https://www.youtube.com/results?search_query={q}", true),
+    ("YouTube (@canal)", "youtube", "https://www.youtube.com/@{slug}", false),
     ("Prime Video", "", "https://www.primevideo.com/search/ref=atv_nb_sr?phrase={q}", false),
     ("Netflix", "netflix", "https://www.netflix.com/search?q={q}", false),
     ("Disney+", "", "https://www.disneyplus.com/search?q={q}", false),
     ("Max", "max", "https://play.max.com/search?q={q}", false),
     ("Hulu", "", "https://www.hulu.com/search?q={q}", false),
-    ("Twitch", "twitch", "https://www.twitch.tv/search?term={q}", false),
+    ("Twitch (canal)", "twitch", "https://www.twitch.tv/{slug}", false),
+    ("Twitch (buscar)", "twitch", "https://www.twitch.tv/search?term={q}", false),
+    ("Kick (canal)", "", "https://kick.com/{slug}", false),
     ("Spotify", "spotify", "https://open.spotify.com/search/{q}", false),
     ("Google", "google", "https://www.google.com/search?q={q}", false),
 ];
@@ -423,8 +426,8 @@ fn validate_search(form: &SearchForm, custom: &[CustomIcon]) -> Result<SearchTar
     if !(tpl.starts_with("http://") || tpl.starts_with("https://")) {
         return Err("La URL de búsqueda debe empezar por https:// o http://.".into());
     }
-    if !tpl.contains("{q}") {
-        return Err("La URL de búsqueda debe incluir {q} donde va el texto buscado.".into());
+    if !tpl.contains("{q}") && !tpl.contains("{slug}") {
+        return Err("La URL debe incluir {q} (búsqueda) o {slug} (canal directo).".into());
     }
     let auto_yt = tpl.contains("youtube.com/results");
     Ok(SearchTarget {
@@ -533,8 +536,20 @@ fn url_encode(s: &str) -> String {
     out
 }
 
+fn slug_encode(s: &str) -> String {
+    let cleaned: String = s
+        .trim()
+        .trim_start_matches('@')
+        .chars()
+        .filter(|c| !c.is_whitespace())
+        .flat_map(|c| c.to_lowercase())
+        .collect();
+    url_encode(&cleaned)
+}
+
 fn build_search_url(tpl: &str, query: &str) -> String {
     tpl.replace("{q}", &url_encode(query))
+        .replace("{slug}", &slug_encode(query))
 }
 
 #[derive(Serialize)]
