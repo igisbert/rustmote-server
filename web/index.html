@@ -191,9 +191,16 @@
     gap: 8px;
 
     button {
-      padding: 18px 6px;
+      padding: 16px 6px;
       font-size: 14px;
       line-height: 1.35;
+
+      .launcher-icon svg {
+        width: 27px;
+        height: 27px;
+        display: block;
+        margin: 0 auto 6px;
+      }
     }
   }
 
@@ -434,7 +441,12 @@ txt.onkeydown = e => { if (e.key === "Enter") sendText(); };
 fetch(`/api/items?t=${token}`).then(r => r.json()).then(items =>
   items.forEach((it, i) => {
     const b = document.createElement("button");
-    b.textContent = `${it.icon} ${it.name}`;
+    const iconSpan = document.createElement("span");
+    iconSpan.className = "launcher-icon";
+    iconSpan.innerHTML = it.iconSvg || "";
+    const label = document.createElement("span");
+    label.textContent = it.name;
+    b.append(iconSpan, label);
     b.onclick = () => send({ t: "launch", i });
     document.getElementById("grid").append(b);
   }));

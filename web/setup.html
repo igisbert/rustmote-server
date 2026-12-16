@@ -121,7 +121,7 @@
     margin: 16px 0 6px;
   }
 
-  input {
+  input, select {
     width: 100%;
     padding: 12px;
     font-size: 16px;
@@ -225,6 +225,20 @@
 
       button.delete { color: var(--danger-text); border-color: var(--danger-line); background: var(--danger-bg); }
     }
+  }
+
+  .item-row svg {
+    width: 20px;
+    height: 20px;
+    vertical-align: -5px;
+    margin-right: 6px;
+  }
+
+  .presets svg {
+    width: 16px;
+    height: 16px;
+    vertical-align: -3px;
+    margin-right: 5px;
   }
 
   .kind-row {
@@ -332,8 +346,9 @@
               <label for="item-name">Nombre</label>
               <input id="item-name" name="name" type="text" placeholder="Ej.: YouTube" value="__ITEM_NAME__" required>
 
-              <label for="item-icon">Icono (emoji)</label>
-              <input id="item-icon" name="icon" type="text" placeholder="Ej.: ▶️" value="__ITEM_ICON__" autocomplete="off">
+              <label for="item-icon">Icono</label>
+              <select id="item-icon" name="icon">__ICON_OPTIONS__</select>
+              <p class="note">Automático reconoce YouTube, Netflix, Twitch, Google… por el nombre y la web. Lo que no conozca (la panadería de tu pueblo) sale con un icono genérico. ¿Quieres un logo que no está? Deja su `.svg` en la carpeta `icons/` junto al programa (ver `icons/LEEME.md`), reinicia y aparecerá aquí.</p>
 
               <label>Qué abre</label>
               <div class="kind-row">

@@ -3,17 +3,22 @@
 token = "pon-aqui-un-token-largo-y-aleatorio"
 port = 48173
 
+# icon: brand key (youtube, netflix, spotify, twitch, google, discord,
+# steam, vlc, max, chatgpt), generic-web / generic-app, or "" to let the
+# server detect it from the name and URL. Unknown entries get a generic
+# icon automatically.
+
 [[items]]
 name = "YouTube"
-icon = "▶️"
+icon = "youtube"
 url = "https://youtube.com"
 
 [[items]]
 name = "Spotify"
-icon = "🎵"
+icon = "spotify"
 cmd = "spotify.exe"
 
 [[items]]
 name = "Netflix"
-icon = "🎬"
+icon = "netflix"
 url = "https://netflix.com"
