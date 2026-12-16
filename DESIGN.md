@@ -44,13 +44,12 @@ This is a simple remote + setup page; it just needs to look clean.
 - Violet marks identifiers/links/focus only — never headings or fills.
   Blue is for the selected tab. Green/red are semantic status/danger.
 - No gradients or glows on surfaces; the touchpad is flat black.
-- Icons: inline Lucide SVGs (unchanged) for UI. Launcher icons are
-  brand SVGs (Simple Icons, CC0) in brand color, resolved server-side
-  from the item's icon key, falling back to name/URL detection and
-  finally to generic Lucide globe/app-window. No emoji in the UI;
-  `config.toml` stores only the icon key (or "" for automatic).
-  Users can drop their own `{key}.svg` files into `icons/` next to
-  the exe (see `icons/LEEME.md`); those load at startup, appear in
-  the setup dropdown and override built-ins with the same key.
-  Disney+ has no free brand icon in the sets used, so it uses the
-  generic web icon unless the user supplies `icons/disneyplus.svg`.
+- Icons: inline Lucide SVGs (unchanged) for UI. **All** launcher icons
+  are files in `icons/` next to the exe (see `icons/LEEME.md`) —
+  brand SVGs (Simple Icons, CC0) in brand color, plus `generic-web.svg`
+  and `generic-app.svg` fallbacks. Nothing is hardcoded in code; the
+  server loads the folder at startup and resolves each item by icon
+  key, then name/URL match against filenames, then generic. No emoji
+  in the UI; `config.toml` stores only the icon key (or "" for
+  automatic). Disney+ uses the generic web icon unless the user
+  supplies `icons/disneyplus.svg`.

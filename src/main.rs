@@ -43,7 +43,7 @@ struct App {
     // Mutable so the local setup page can add/edit/remove launchers live.
     items: Mutex<Vec<Item>>,
     // User-supplied SVGs from the icons/ folder, loaded at startup.
-    // A file here (e.g. hbomax.svg) overrides the built-in registry.
+    // Every launcher icon is one of these files (e.g. hbomax.svg).
     custom_icons: Vec<CustomIcon>,
     // Mutable so the local setup page can change the token without a restart.
     token: Mutex<String>,
@@ -75,7 +75,7 @@ struct IndexForm {
 
 // One-click launcher suggestions shown only on the PC setup page.
 // (name, icon key, kind, value) — mostly URLs, which work on any PC.
-// Icon keys are resolved against BRAND_ICONS below; "" means automatic.
+// Icon keys name a file in icons/; "" means automatic (by name/URL).
 const PRESETS: &[(&str, &str, &str, &str)] = &[
     ("YouTube", "youtube", "url", "https://youtube.com"),
     ("Google", "google", "url", "https://www.google.com"),
@@ -91,66 +91,11 @@ const PRESETS: &[(&str, &str, &str, &str)] = &[
     ("Discord", "discord", "url", "https://discord.com/app"),
 ];
 
-// Brand launcher icons: official Simple Icons paths (CC0), tinted with
-// each brand's color (Steam/Max need overrides to show on black).
-// Anything unknown falls back to a generic Lucide globe / app-window.
-struct BrandIcon {
-    key: &'static str,
-    label: &'static str,
-    color: &'static str,
-    domains: &'static [&'static str],
-    path: &'static str,
-}
-
-const BRAND_ICONS: &[BrandIcon] = &[
-    BrandIcon { key: "youtube", label: "YouTube", color: "#ff0000", domains: &["youtube.com", "youtu.be"], path: "M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" },
-    BrandIcon { key: "google", label: "Google", color: "#4285f4", domains: &["google."], path: "M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z" },
-    BrandIcon { key: "netflix", label: "Netflix", color: "#e50914", domains: &["netflix.com"], path: "m5.398 0 8.348 23.602c2.346.059 4.856.398 4.856.398L10.113 0H5.398zm8.489 0v9.172l4.715 13.33V0h-4.715zM5.398 1.5V24c1.873-.225 2.81-.312 4.715-.398V14.83L5.398 1.5z" },
-    BrandIcon { key: "spotify", label: "Spotify", color: "#1db954", domains: &["spotify.com"], path: "M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z" },
-    BrandIcon { key: "twitch", label: "Twitch", color: "#9146ff", domains: &["twitch.tv"], path: "M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714Z" },
-    BrandIcon { key: "max", label: "Max", color: "#002be7", domains: &["max.com", "hbomax.com"], path: "M1.769 0A1.77 1.77 0 0 0 0 1.769V22.23A1.77 1.77 0 0 0 1.769 24H22.23A1.77 1.77 0 0 0 24 22.231V1.77A1.77 1.77 0 0 0 22.231 0zm12.485 3.28a4.301 4.301 0 0 1 4.3 4.302 4.301 4.301 0 0 1-1.993 3.63 6.085 6.085 0 0 1 1.054 3.422 6.085 6.085 0 0 1-6.085 6.085 6.085 0 0 1-6.085-6.085 6.085 6.085 0 0 1 4.66-5.916 4.301 4.301 0 0 1-.152-1.136 4.301 4.301 0 0 1 4.301-4.301zm0 1.849a2.453 2.453 0 0 0-2.453 2.453 2.453 2.453 0 0 0 2.453 2.453 2.453 2.453 0 0 0 2.453-2.453 2.453 2.453 0 0 0-2.453-2.453zm-2.724 5.268a4.237 4.237 0 0 0-4.237 4.237 4.237 4.237 0 0 0 4.237 4.237 4.237 4.237 0 0 0 4.237-4.237 4.237 4.237 0 0 0-4.237-4.237zm.032 2.54a1.781 1.781 0 1 1 0 3.562 1.781 1.781 0 0 1 0 3.562Z" },
-    BrandIcon { key: "chatgpt", label: "ChatGPT", color: "#10a37f", domains: &["chatgpt.com", "openai.com"], path: "M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z" },
-    BrandIcon { key: "vlc", label: "VLC", color: "#ff7a00", domains: &[], path: "M12.0319 0c-.8823 0-1.0545.136-1.0545.136-.1738.056-.3556.255-.4105.43L9.683 3.3808c.4729.1729 1.3222.4266 2.2337.4266 1.0987 0 2.017-.3494 2.3763-.5075L13.4352.566c-.055-.1755-.237-.3707-.4067-.4374 0 0-.1142-.1286-.9966-.1286zm3.5645 7.455c-.3601.34-1.3276.9373-3.6797.9373-2.2929 0-3.189-.5678-3.5213-.9113l-1.3887 4.4227c.2272.3614 1.2539 1.5594 4.8847 1.5594 3.7569 0 4.8539-1.3467 5.0649-1.6737zm-8.5897 4.4487l-1.0025 3.1922H4.3428c-.2486 0-.5097.1932-.5826.4315l-2.334 7.6317a.3962.3962 0 0 0-.0169.1537c-.0008.0053-.002.0099-.002.016 0 .0839.0233.226.0233.226.0322.2456.2612.4452.5098.4452h20.1192c.2487 0 .4768-.1994.5098-.4453 0 0 .0234-.142.0234-.226a.0245.0245 0 0 0-.0025-.01.3201.3201 0 0 0 .0024-.0313.4096.4096 0 0 0-.019-.1282l-2.3339-7.6318c-.0729-.2383-.334-.4314-.5826-.4314h-1.6636l.2005.6391c-.2407.4854-1.4886 2.38-6.3027 2.38-4.6003 0-5.8288-1.73-6.1107-2.3072z" },
-    BrandIcon { key: "steam", label: "Steam", color: "#66c0f4", domains: &["steam."], path: "M11.979 0C5.678 0 .511 4.86.022 11.037l6.432 2.658c.545-.371 1.203-.59 1.912-.59.063 0 .125.004.188.006l2.861-4.142V8.91c0-2.495 2.028-4.524 4.524-4.524 2.494 0 4.524 2.031 4.524 4.527s-2.03 4.525-4.524 4.525h-.105l-4.076 2.911c0 .052.004.105.004.159 0 1.875-1.515 3.396-3.39 3.396-1.635 0-3.016-1.173-3.331-2.727L.436 15.27C1.862 20.307 6.486 24 11.979 24c6.627 0 11.999-5.373 11.999-12S18.605 0 11.979 0zM7.54 18.21l-1.473-.61c.262.543.714.999 1.314 1.25 1.297.539 2.793-.076 3.332-1.375.263-.63.264-1.319.005-1.949s-.75-1.121-1.377-1.383c-.624-.26-1.29-.249-1.878-.03l1.523.63c.956.4 1.409 1.5 1.009 2.455-.397.957-1.497 1.41-2.454 1.012H7.54zm11.415-9.303c0-1.662-1.353-3.015-3.015-3.015-1.665 0-3.015 1.353-3.015 3.015 0 1.665 1.35 3.015 3.015 3.015 1.663 0 3.015-1.35 3.015-3.015zm-5.273-.005c0-1.252 1.013-2.266 2.265-2.266 1.249 0 2.266 1.014 2.266 2.266 0 1.251-1.017 2.265-2.266 2.265-1.253 0-2.265-1.014-2.265-2.265z" },
-    BrandIcon { key: "discord", label: "Discord", color: "#5865f2", domains: &["discord."], path: "M20.317 4.3698a19.7913 19.7913 0 00-4.8851-1.5152.0741.0741 0 00-.0785.0371c-.211.3753-.4447.8648-.6083 1.2495-1.8447-.2762-3.68-.2762-5.4868 0-.1636-.3933-.4058-.8742-.6177-1.2495a.077.077 0 00-.0785-.037 19.7363 19.7363 0 00-4.8852 1.515.0699.0699 0 00-.0321.0277C.5334 9.0458-.319 13.5799.0992 18.0578a.0824.0824 0 00.0312.0561c2.0528 1.5076 4.0413 2.4228 5.9929 3.0294a.0777.0777 0 00.0842-.0276c.4616-.6304.8731-1.2952 1.226-1.9942a.076.076 0 00-.0416-.1057c-.6528-.2476-1.2743-.5495-1.8722-.8923a.077.077 0 01-.0076-.1277c.1258-.0943.2517-.1923.3718-.2914a.0743.0743 0 01.0776-.0105c3.9278 1.7933 8.18 1.7933 12.0614 0a.0739.0739 0 01.0785.0095c.1202.099.246.1981.3728.2924a.077.077 0 01-.0066.1276 12.2986 12.2986 0 01-1.873.8914.0766.0766 0 00-.0407.1067c.3604.698.7719 1.3628 1.225 1.9932a.076.076 0 00.0842.0286c1.961-.6067 3.9495-1.5219 6.0023-3.0294a.077.077 0 00.0313-.0552c.5004-5.177-.8382-9.6739-3.5485-13.6604a.061.061 0 00-.0312-.0286zM8.02 15.3312c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9555-2.4189 2.157-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.419 0 1.3332-.9555 2.4189-2.1569 2.4189zm7.9748 0c-1.1825 0-2.1569-1.0857-2.1569-2.419 0-1.3332.9554-2.4189 2.1569-2.4189 1.2108 0 2.1757 1.0952 2.1568 2.4189 0 1.3332-.946 2.4189-2.1568 2.4189Z" },
-];
-
-const GENERIC_WEB: &str =
-    "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#a1a4a5\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"/><path d=\"M2 12h20\"/></svg>";
-const GENERIC_APP: &str =
-    "<svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#a1a4a5\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"2\" y=\"4\" width=\"20\" height=\"16\" rx=\"2\"/><path d=\"M14 4v4\"/><path d=\"M18 4v4\"/><path d=\"M2 8h20\"/></svg>";
-
 fn normalize_key(s: &str) -> String {
     s.chars()
         .filter(|c| c.is_ascii_alphanumeric())
         .flat_map(|c| c.to_lowercase())
         .collect()
-}
-
-fn brand_for(item: &Item) -> Option<&'static BrandIcon> {
-    let icon = normalize_key(&item.icon);
-    for b in BRAND_ICONS {
-        if icon == normalize_key(b.key) || icon == normalize_key(b.label) {
-            return Some(b);
-        }
-    }
-    let url = item.url.as_deref().unwrap_or("").to_lowercase();
-    for b in BRAND_ICONS {
-        if b.domains.iter().any(|d| url.contains(d)) {
-            return Some(b);
-        }
-    }
-    let cmd = item.cmd.as_deref().unwrap_or("").to_lowercase();
-    if cmd.contains("vlc") {
-        return BRAND_ICONS.iter().find(|b| b.key == "vlc");
-    }
-    let name = normalize_key(&item.name);
-    for b in BRAND_ICONS {
-        if name.contains(&normalize_key(b.key)) || name.contains(&normalize_key(b.label)) {
-            return Some(b);
-        }
-    }
-    None
 }
 
 fn custom_key_for(item: &Item, custom: &[CustomIcon]) -> Option<String> {
@@ -180,9 +125,6 @@ fn resolve_icon_key(item: &Item, custom: &[CustomIcon]) -> String {
     if let Some(key) = custom_key_for(item, custom) {
         return key;
     }
-    if let Some(b) = brand_for(item) {
-        return b.key.to_string();
-    }
     let raw = item.icon.trim();
     if raw == "generic-web" || raw == "generic-app" {
         return raw.to_string();
@@ -203,20 +145,21 @@ fn icon_svg(item: &Item, custom: &[CustomIcon]) -> String {
             );
         }
     }
-    match brand_for(item) {
-        Some(b) => format!(
-            "<svg viewBox=\"0 0 24 24\" fill=\"{}\" aria-hidden=\"true\"><path d=\"{}\"/></svg>",
-            b.color, b.path
-        ),
-        None if resolve_icon_key(item, custom) == "generic-app" => GENERIC_APP.to_string(),
-        None => GENERIC_WEB.to_string(),
+    // Generic fallbacks are files too (generic-web.svg / generic-app.svg);
+    // if the user deleted them, render an empty placeholder slot.
+    let generic_key = resolve_icon_key(item, custom);
+    if let Some(c) = custom.iter().find(|c| c.key == generic_key) {
+        return format!(
+            "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\">{}</svg>",
+            c.inner
+        );
     }
+    "<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"></svg>".to_string()
 }
 
 fn icon_is_allowed(icon: &str, custom: &[CustomIcon]) -> bool {
     icon.is_empty()
         || matches!(icon, "generic-web" | "generic-app")
-        || BRAND_ICONS.iter().any(|b| b.key == icon)
         || custom.iter().any(|c| c.key == icon)
 }
 
@@ -228,10 +171,7 @@ fn selected_icon_value(item: &Item, custom: &[CustomIcon]) -> String {
     if let Some(key) = custom_key_for(item, custom) {
         return key;
     }
-    match brand_for(item) {
-        Some(b) => b.key.to_string(),
-        None => String::new(),
-    }
+    String::new()
 }
 
 fn icon_options_html(selected: &str, custom: &[CustomIcon]) -> String {
@@ -239,22 +179,13 @@ fn icon_options_html(selected: &str, custom: &[CustomIcon]) -> String {
         "<option value=\"\"{}>Automático (según nombre/URL)</option>",
         if selected.is_empty() { " selected" } else { "" }
     );
-    for b in BRAND_ICONS {
-        out += &format!(
-            "<option value=\"{}\"{}>{}</option>",
-            b.key,
-            if selected == b.key { " selected" } else { "" },
-            b.label
-        );
-    }
     for c in custom {
-        // A custom file with a built-in key replaces that option's icon;
-        // the value is the same either way, so skip the duplicate.
-        if BRAND_ICONS.iter().any(|b| normalize_key(b.key) == normalize_key(&c.key)) {
+        // The generic files get their own labelled options below.
+        if matches!(c.key.as_str(), "generic-web" | "generic-app") {
             continue;
         }
         out += &format!(
-            "<option value=\"{}\"{}>{} (propio, icons/)</option>",
+            "<option value=\"{}\"{}>{}</option>",
             c.key,
             if selected == c.key { " selected" } else { "" },
             c.key

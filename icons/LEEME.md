@@ -18,21 +18,24 @@ y sin espacios:
    con `viewBox="0 0 24 24"` (el formato de Simple Icons vale).
 2. Reinicia el servidor (`cargo run`). Verás en la consola una línea
    «Iconos propios cargados (icons/): …» si todo ha ido bien.
-3. Asígnalo: en `/setup` aparecerá en el desplegable «Icono» como
-   «primevideo (propio, icons/)», o escribe `icon = "primevideo"` en
-   `config.toml` a mano.
+3. Asígnalo: en `/setup` aparecerá en el desplegable «Icono», o
+   escribe `icon = "primevideo"` en `config.toml` a mano.
 
 ## Notas
 
 - Cuando el acceso se llama «Prime Video» o su URL contiene
   `primevideo`, el icono se asigna solo (Automático). Para `hbomax`
   selecciónalo en el desplegable.
-- Un archivo con el mismo nombre que un icono de serie
-  (`youtube.svg`, `max.svg`…) **sustituye** al que trae el programa.
+- Todos los iconos viven en esta carpeta, también los que trae el
+  programa (`youtube.svg`, `netflix.svg`, `max.svg`…). Para cambiar
+  uno, sustituye su archivo; para quitarlo, bórralo: su opción
+  desaparece del desplegable y ese acceso usará el genérico.
 - Si el programa se compila y se copia el `.exe` a otro sitio, copia
   también esta carpeta `icons/` junto al `.exe` (igual que
   `config.toml`).
 - Solo mete archivos de fuentes en las que confíes: el contenido del
   SVG se incrusta tal cual en las páginas que sirve el programa.
-- Los iconos que vienen de serie viven en `src/main.rs`
-  (`BRAND_ICONS`); esta carpeta es para los tuyos.
+- En el código no hay ningún icono hardcodeado: si un `.svg` está en
+  esta carpeta, existe; si no está, no existe. El cableado (qué
+  archivo corresponde a qué marca) lo hace el servidor al arrancar
+  emparejando el nombre del archivo con el nombre/URL del acceso.
