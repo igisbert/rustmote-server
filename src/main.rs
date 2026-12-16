@@ -549,7 +549,7 @@ async fn fetch_youtube_results(
     query: &str,
 ) -> Result<Vec<SearchResultItem>, String> {
     let url = format!(
-        "https://www.youtube.com/results?search_query={}&hl=es&gl=ES",
+        "https://www.youtube.com/results?search_query={}&sp=CAI%3D&hl=es&gl=ES",
         url_encode(query)
     );
     let html = client
