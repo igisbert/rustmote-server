@@ -1,10 +1,10 @@
 use axum::{
+    Json, Router,
     body::{Body, Bytes},
-    extract::{ws::*, ConnectInfo, Form, Query, State},
-    http::{header, StatusCode},
+    extract::{ConnectInfo, Form, Query, State, ws::*},
+    http::{StatusCode, header},
     response::{Html, IntoResponse, Redirect, Response},
     routing::{get, post},
-    Json, Router,
 };
 use enigo::{Axis, Button, Coordinate, Direction, Enigo, Key, Keyboard, Mouse, Settings};
 use serde::{Deserialize, Serialize};
@@ -104,33 +104,132 @@ struct SearchForm {
 
 // One-click search platform suggestions shown on /setup.
 // (name, icon key, url_template with {q}, results_in_mobile)
+// Only services with a working web search route belong here: Disney+,
+// HBO Max, Hulu and Paramount+ 404 (or land on a marketing page), so
+// they are launcher-only presets (PRESETS) or gone.
 const SEARCH_PRESETS: &[(&str, &str, &str, bool)] = &[
-    ("YouTube", "youtube", "https://www.youtube.com/results?search_query={q}", true),
-    ("YouTube (@canal)", "youtube", "https://www.youtube.com/@{slug}", false),
-    ("Prime Video", "", "https://www.primevideo.com/search/ref=atv_nb_sr?phrase={q}", false),
-    ("Netflix", "netflix", "https://www.netflix.com/search?q={q}", false),
-    ("Disney+", "", "https://www.disneyplus.com/search?q={q}", false),
-    ("Max", "max", "https://play.max.com/search?q={q}", false),
-    ("Hulu", "", "https://www.hulu.com/search?q={q}", false),
-    ("Twitch (canal)", "twitch", "https://www.twitch.tv/{slug}", false),
-    ("Twitch (buscar)", "twitch", "https://www.twitch.tv/search?term={q}", false),
-    ("Kick (canal)", "", "https://kick.com/{slug}", false),
-    ("Spotify", "spotify", "https://open.spotify.com/search/{q}", false),
-    ("Google", "google", "https://www.google.com/search?q={q}", false),
+    (
+        "YouTube",
+        "youtube",
+        "https://www.youtube.com/results?search_query={q}",
+        true,
+    ),
+    (
+        "YouTube (@canal)",
+        "youtube",
+        "https://www.youtube.com/@{slug}",
+        false,
+    ),
+    (
+        "Prime Video",
+        "amazon-prime-video",
+        "https://www.primevideo.com/search/ref=atv_nb_sr?phrase={q}",
+        false,
+    ),
+    (
+        "Netflix",
+        "netflix",
+        "https://www.netflix.com/search?q={q}",
+        false,
+    ),
+    (
+        "Apple TV",
+        "appletv",
+        "https://tv.apple.com/search?term={q}",
+        false,
+    ),
+    (
+        "Movistar+",
+        "movistar",
+        "https://www.movistarplus.es/buscador?q={q}",
+        false,
+    ),
+    (
+        "RTVE",
+        "rtve",
+        "https://www.rtve.es/play/buscador/?query={q}",
+        false,
+    ),
+    (
+        "3Cat",
+        "3cat",
+        "https://www.3cat.cat/3cat/cercador/?cerca={q}",
+        false,
+    ),
+    (
+        "Atresplayer",
+        "antena3",
+        "https://www.atresplayer.com/buscador?q={q}",
+        false,
+    ),
+    (
+        "Twitch (canal)",
+        "twitch",
+        "https://www.twitch.tv/{slug}",
+        false,
+    ),
+    (
+        "Twitch (buscar)",
+        "twitch",
+        "https://www.twitch.tv/search?term={q}",
+        false,
+    ),
+    ("Kick (canal)", "kick", "https://kick.com/{slug}", false),
+    (
+        "Spotify",
+        "spotify",
+        "https://open.spotify.com/search/{q}",
+        false,
+    ),
+    (
+        "Google",
+        "google",
+        "https://www.google.com/search?q={q}",
+        false,
+    ),
 ];
 
 // One-click launcher suggestions shown only on the PC setup page.
 // (name, icon key, kind, value) — mostly URLs, which work on any PC.
 // Icon keys name a file in icons/; "" means automatic (by name/URL).
 const PRESETS: &[(&str, &str, &str, &str)] = &[
-    ("YouTube", "youtube", "url", "https://youtube.com"),
+    ("YouTube", "youtube", "url", "https://www.youtube.com"),
     ("Google", "google", "url", "https://www.google.com"),
-    ("Netflix", "netflix", "url", "https://netflix.com"),
+    ("Netflix", "netflix", "url", "https://www.netflix.com"),
     ("Spotify", "spotify", "url", "https://open.spotify.com"),
-    ("Twitch", "twitch", "url", "https://twitch.tv"),
-    ("Disney+", "", "url", "https://www.disneyplus.com"),
-    ("Prime Video", "", "url", "https://www.primevideo.com"),
-    ("Max", "max", "url", "https://www.max.com"),
+    ("Twitch", "twitch", "url", "https://www.twitch.tv"),
+    (
+        "Disney+",
+        "disney-plus",
+        "url",
+        "https://www.disneyplus.com",
+    ),
+    (
+        "Prime Video",
+        "amazon-prime-video",
+        "url",
+        "https://www.primevideo.com",
+    ),
+    // Max was rebranded back to HBO Max; www.max.com is only a marketing
+    // page, so the player URL is the single entry. Hulu (US-only, now
+    // folded into Disney+) and Paramount+ (closed in Spain) are gone.
+    ("HBO Max", "hbomax", "url", "https://play.hbomax.com"),
+    ("Apple TV", "appletv", "url", "https://tv.apple.com"),
+    (
+        "Movistar+",
+        "movistar",
+        "url",
+        "https://www.movistarplus.es",
+    ),
+    ("RTVE", "rtve", "url", "https://www.rtve.es/play/"),
+    ("3Cat", "3cat", "url", "https://www.3cat.cat"),
+    (
+        "Atresplayer",
+        "antena3",
+        "url",
+        "https://www.atresplayer.com",
+    ),
+    ("Kick", "kick", "url", "https://kick.com"),
     ("ChatGPT", "chatgpt", "url", "https://chatgpt.com"),
     ("VLC", "vlc", "cmd", "vlc.exe"),
     ("Steam", "steam", "url", "steam://open/main"),
@@ -158,8 +257,7 @@ fn custom_key_for(item: &Item, custom: &[CustomIcon]) -> Option<String> {
     for c in custom {
         let stem = normalize_key(&c.key);
         if !stem.is_empty()
-            && (name == stem
-                || (stem.len() >= 4 && (name.contains(&stem) || url.contains(&stem))))
+            && (name == stem || (stem.len() >= 4 && (name.contains(&stem) || url.contains(&stem))))
         {
             return Some(c.key.clone());
         }
@@ -320,8 +418,7 @@ fn validate_item(form: &ItemForm, custom: &[CustomIcon]) -> Result<Item, String>
             })
         }
         _ => Err(
-            "Te falta elegir el tipo: marca si es una web (URL) o un programa (comando)."
-                .into(),
+            "Te falta elegir el tipo: marca si es una web (URL) o un programa (comando).".into(),
         ),
     }
 }
@@ -373,8 +470,16 @@ fn presets_html(app: &App) -> String {
             let preview = Item {
                 name: (*name).to_string(),
                 icon: (*icon).to_string(),
-                url: if *kind == "url" { Some((*value).to_string()) } else { None },
-                cmd: if *kind == "cmd" { Some((*value).to_string()) } else { None },
+                url: if *kind == "url" {
+                    Some((*value).to_string())
+                } else {
+                    None
+                },
+                cmd: if *kind == "cmd" {
+                    Some((*value).to_string())
+                } else {
+                    None
+                },
             };
             let svg = icon_svg(&preview, &app.custom_icons);
             if exists {
@@ -514,8 +619,8 @@ fn default_searches() -> Vec<SearchTarget> {
             results_in_mobile: true,
         },
         SearchTarget {
-            name: "Prime Video".into(),
-            icon: "".into(),
+            name: "Amazon Prime Video".into(),
+            icon: "amazon-prime-video".into(),
             url_template: "https://www.primevideo.com/search/ref=atv_nb_sr?phrase={q}".into(),
             results_in_mobile: false,
         },
@@ -587,18 +692,22 @@ async fn fetch_youtube_results(
     let start = html
         .find(marker)
         .map(|i| i + marker.len())
-        .or_else(|| html.find("ytInitialData = ").map(|i| i + "ytInitialData = ".len()))
+        .or_else(|| {
+            html.find("ytInitialData = ")
+                .map(|i| i + "ytInitialData = ".len())
+        })
         .ok_or_else(|| "No se pudo leer la respuesta de YouTube.".to_string())?;
     let rest = &html[start..];
     let end = rest
         .find(";</script>")
         .ok_or_else(|| "Formato inesperado en YouTube.".to_string())?;
-    let data: serde_json::Value =
-        serde_json::from_str(&rest[..end]).map_err(|e| e.to_string())?;
+    let data: serde_json::Value = serde_json::from_str(&rest[..end]).map_err(|e| e.to_string())?;
 
     let mut results = Vec::new();
     let sections = data
-        .pointer("/contents/twoColumnSearchResultsRenderer/primaryContents/sectionListRenderer/contents")
+        .pointer(
+            "/contents/twoColumnSearchResultsRenderer/primaryContents/sectionListRenderer/contents",
+        )
         .and_then(|v| v.as_array());
     let Some(sections) = sections else {
         return Ok(results);
@@ -684,7 +793,10 @@ fn default_items() -> Vec<Item> {
 // config.toml is found via the working directory.
 fn load_config() -> (Config, PathBuf) {
     let mut candidates: Vec<PathBuf> = Vec::new();
-    if let Some(exe) = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf())) {
+    if let Some(exe) = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.to_path_buf()))
+    {
         candidates.push(exe.join("config.toml"));
     }
     if let Ok(cwd) = std::env::current_dir() {
@@ -692,8 +804,7 @@ fn load_config() -> (Config, PathBuf) {
     }
     for path in &candidates {
         if path.exists() {
-            let cfg: Config =
-                toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+            let cfg: Config = toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
             return (cfg, path.clone());
         }
     }
@@ -717,7 +828,10 @@ fn load_config() -> (Config, PathBuf) {
 // Drop {key}.svg files there, restart, and they appear in /setup.
 fn load_custom_icons() -> Vec<CustomIcon> {
     let mut candidates: Vec<PathBuf> = Vec::new();
-    if let Some(exe) = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf())) {
+    if let Some(exe) = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.to_path_buf()))
+    {
         candidates.push(exe.join("icons"));
     }
     if let Ok(cwd) = std::env::current_dir() {
@@ -732,11 +846,7 @@ fn load_custom_icons() -> Vec<CustomIcon> {
     let mut files: Vec<PathBuf> = entries
         .flatten()
         .map(|e| e.path())
-        .filter(|p| {
-            p.extension()
-                .is_some_and(|x| x.eq_ignore_ascii_case("svg"))
-                && p.is_file()
-        })
+        .filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("svg")) && p.is_file())
         .collect();
     files.sort();
     let mut icons: Vec<CustomIcon> = Vec::new();
@@ -748,9 +858,7 @@ fn load_custom_icons() -> Vec<CustomIcon> {
             continue;
         };
         let svg = match (text.find("<svg"), text.rfind("</svg>")) {
-            (Some(start), Some(end)) if end > start => {
-                text[start..end + 6].trim().to_string()
-            }
+            (Some(start), Some(end)) if end > start => text[start..end + 6].trim().to_string(),
             _ => text.trim().to_string(),
         };
         if !svg.is_empty() {
@@ -766,16 +874,34 @@ fn load_custom_icons() -> Vec<CustomIcon> {
 #[derive(Deserialize)]
 #[serde(tag = "t", rename_all = "lowercase")]
 enum Msg {
-    Move { dx: i32, dy: i32 },
-    Click { b: String },
-    Scroll { dy: i32 },
-    Text { s: String },
-    Key { k: String },
-    Launch { i: usize },
+    Move {
+        dx: i32,
+        dy: i32,
+    },
+    Click {
+        b: String,
+    },
+    Scroll {
+        dy: i32,
+    },
+    Text {
+        s: String,
+    },
+    Key {
+        k: String,
+    },
+    Launch {
+        i: usize,
+    },
     #[serde(rename = "search_open")]
-    SearchOpen { i: usize, q: String },
+    SearchOpen {
+        i: usize,
+        q: String,
+    },
     #[serde(rename = "open_url")]
-    OpenUrl { url: String },
+    OpenUrl {
+        url: String,
+    },
     #[serde(rename = "tap_screen")]
     TapScreen {
         rx: f64,
@@ -783,7 +909,9 @@ enum Msg {
         #[serde(default)]
         right: bool,
     },
-    Power { a: String },
+    Power {
+        a: String,
+    },
 }
 
 #[tokio::main]
@@ -832,10 +960,15 @@ async fn main() {
         .route("/ws", get(ws))
         .with_state(app);
 
-    let l = tokio::net::TcpListener::bind(("0.0.0.0", port)).await.unwrap();
-    axum::serve(l, router.into_make_service_with_connect_info::<SocketAddr>())
+    let l = tokio::net::TcpListener::bind(("0.0.0.0", port))
         .await
         .unwrap();
+    axum::serve(
+        l,
+        router.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .await
+    .unwrap();
 }
 
 fn ok(app: &App, q: &HashMap<String, String>) -> bool {
@@ -892,37 +1025,49 @@ async fn setup_form(
     let (state, required) = if is_set {
         ("Token ya configurado: déjalo vacío para no cambiarlo.", "")
     } else {
-        ("Sin token todavía: elige uno y el QR aparecerá aquí mismo.", "required")
+        (
+            "Sin token todavía: elige uno y el QR aparecerá aquí mismo.",
+            "required",
+        )
     };
     let editing = q
         .get("edit")
         .and_then(|s| s.parse::<usize>().ok())
         .and_then(|i| a.items.lock().unwrap().get(i).cloned().map(|it| (i, it)));
-    let (edit_index, item_name, item_icon, item_value, url_checked, cmd_checked, form_title, form_submit, cancel_edit) =
-        match &editing {
-            Some((i, it)) => (
-                i.to_string(),
-                html_escape(&it.name),
-                icon_options_html(&selected_icon_value(it, &a.custom_icons), &a.custom_icons),
-                html_escape(it.url.as_deref().or(it.cmd.as_deref()).unwrap_or("")),
-                if it.url.is_some() { "checked" } else { "" },
-                if it.cmd.is_some() { "checked" } else { "" },
-                "Editar acceso".to_string(),
-                "Guardar cambios".to_string(),
-                "<a class=\"cancel\" href=\"/setup#accesos\">Cancelar edición</a>".to_string(),
-            ),
-            None => (
-                String::new(),
-                String::new(),
-                icon_options_html("", &a.custom_icons),
-                String::new(),
-                "",
-                "",
-                "Añadir acceso".to_string(),
-                "Añadir acceso".to_string(),
-                String::new(),
-            ),
-        };
+    let (
+        edit_index,
+        item_name,
+        item_icon,
+        item_value,
+        url_checked,
+        cmd_checked,
+        form_title,
+        form_submit,
+        cancel_edit,
+    ) = match &editing {
+        Some((i, it)) => (
+            i.to_string(),
+            html_escape(&it.name),
+            icon_options_html(&selected_icon_value(it, &a.custom_icons), &a.custom_icons),
+            html_escape(it.url.as_deref().or(it.cmd.as_deref()).unwrap_or("")),
+            if it.url.is_some() { "checked" } else { "" },
+            if it.cmd.is_some() { "checked" } else { "" },
+            "Editar acceso".to_string(),
+            "Guardar cambios".to_string(),
+            "<a class=\"cancel\" href=\"/setup#accesos\">Cancelar edición</a>".to_string(),
+        ),
+        None => (
+            String::new(),
+            String::new(),
+            icon_options_html("", &a.custom_icons),
+            String::new(),
+            "",
+            "",
+            "Añadir acceso".to_string(),
+            "Añadir acceso".to_string(),
+            String::new(),
+        ),
+    };
     // User-controlled values go in last so they can't collide with placeholders.
     let html = include_str!("../web/setup.html")
         .replace("__STATE__", state)
@@ -1152,7 +1297,11 @@ async fn setup_save(
         return StatusCode::FORBIDDEN.into_response();
     }
     if form.port < 1024 {
-        return (StatusCode::BAD_REQUEST, "El puerto debe estar entre 1024 y 65535.").into_response();
+        return (
+            StatusCode::BAD_REQUEST,
+            "El puerto debe estar entre 1024 y 65535.",
+        )
+            .into_response();
     }
     let entered = form.token.trim();
     let token = if entered.is_empty() {
@@ -1160,7 +1309,11 @@ async fn setup_save(
         if token_is_set(&current) {
             current
         } else {
-            return (StatusCode::BAD_REQUEST, "Elige un token de al menos 4 caracteres.").into_response();
+            return (
+                StatusCode::BAD_REQUEST,
+                "Elige un token de al menos 4 caracteres.",
+            )
+                .into_response();
         }
     } else if entered.len() >= 4
         && entered.len() <= 128
@@ -1227,11 +1380,13 @@ async fn items(
         .lock()
         .unwrap()
         .iter()
-        .map(|i| serde_json::json!({
-            "name": i.name,
-            "icon": resolve_icon_key(i, &a.custom_icons),
-            "iconSvg": icon_svg(i, &a.custom_icons),
-        }))
+        .map(|i| {
+            serde_json::json!({
+                "name": i.name,
+                "icon": resolve_icon_key(i, &a.custom_icons),
+                "iconSvg": icon_svg(i, &a.custom_icons),
+            })
+        })
         .collect();
     Json(v).into_response()
 }
@@ -1282,7 +1437,9 @@ async fn search_exec(
     };
     if target.results_in_mobile {
         match fetch_youtube_results(&a.http, query).await {
-            Ok(results) => Json(serde_json::json!({ "mode": "results", "results": results })).into_response(),
+            Ok(results) => {
+                Json(serde_json::json!({ "mode": "results", "results": results })).into_response()
+            }
             Err(err) => {
                 let fallback_url = build_search_url(&target.url_template, query);
                 Json(serde_json::json!({ "mode": "error", "error": err, "fallbackUrl": fallback_url })).into_response()
@@ -1339,7 +1496,8 @@ async fn screen_stream(
                     };
                     let rgb = scaled.to_rgb8();
                     jpeg_buf.clear();
-                    let mut enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg_buf, 70);
+                    let mut enc =
+                        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut jpeg_buf, 70);
                     if enc.encode_image(&rgb).is_ok() {
                         let header = format!(
                             "--frame\r\nContent-Type: image/jpeg\r\nContent-Length: {}\r\n\r\n",
@@ -1413,7 +1571,11 @@ fn handle(m: Msg, a: &App) {
             let _ = e.move_mouse(dx, dy, Coordinate::Rel);
         }
         Msg::Click { b } => {
-            let btn = if b == "right" { Button::Right } else { Button::Left };
+            let btn = if b == "right" {
+                Button::Right
+            } else {
+                Button::Left
+            };
             let _ = e.button(btn, Direction::Click);
         }
         Msg::Scroll { dy } => {
@@ -1459,8 +1621,7 @@ fn handle(m: Msg, a: &App) {
                     if c.contains('\\') || c.contains('/') {
                         let _ = open::that(c);
                     } else {
-                        let _ =
-                            Command::new("cmd").args(["/C", "start", "", c]).spawn();
+                        let _ = Command::new("cmd").args(["/C", "start", "", c]).spawn();
                     }
                 }
             }
