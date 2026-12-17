@@ -1585,6 +1585,18 @@ fn handle(m: Msg, a: &App) {
             let _ = e.text(&s);
         }
         Msg::Key { k } => {
+            // Browser back/forward: Alt+Left / Alt+Right.
+            if k == "back" || k == "fwd" {
+                let arrow = if k == "back" {
+                    Key::LeftArrow
+                } else {
+                    Key::RightArrow
+                };
+                let _ = e.key(Key::Alt, Direction::Press);
+                let _ = e.key(arrow, Direction::Click);
+                let _ = e.key(Key::Alt, Direction::Release);
+                return;
+            }
             let key = match k.as_str() {
                 "playpause" => Key::MediaPlayPause,
                 "next" => Key::MediaNextTrack,

@@ -85,6 +85,24 @@
         border-color: color-mix(in srgb, var(--success) 45%, var(--line));
       }
     }
+
+    /* Mano de la barrita de scroll: vive en la barra, fuera de la pantalla */
+    #hand-toggle {
+      min-height: 36px;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      background: var(--surface);
+      color: var(--muted);
+
+      svg { width: 18px; height: 18px; vertical-align: 0; }
+
+      &[aria-pressed="true"] {
+        color: var(--strong);
+        background: var(--accent-dim);
+        border-color: var(--accent);
+      }
+    }
   }
 
   main {
@@ -186,6 +204,18 @@
   }
 
   .row--2 { grid-template-columns: 1fr 1fr; }
+
+  /* Clics bajo el touchpad, al alcance del pulgar */
+  .clicks-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+
+    button { flex: 1; }
+  }
+
+  /* Modo zurdo: la barrita de scroll pasa a la izquierda del touchpad */
+  body.lefty .pad-wrap { flex-direction: row-reverse; }
 
   button {
     min-height: 48px;
@@ -520,33 +550,54 @@
     grid-template-columns: repeat(5, 1fr);
     background: var(--surface);
     border-top: 1px solid var(--line);
-    padding-bottom: env(safe-area-inset-bottom);
+    padding: 0 4px env(safe-area-inset-bottom);
 
     .nav-btn {
+      position: relative;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 2px;
-      padding: 9px 2px 7px;
+      gap: 3px;
+      padding: 12px 2px 9px;
       font-size: 11px;
+      font-weight: 600;
+      letter-spacing: .02em;
       border: 0;
       border-radius: 0;
       background: transparent;
-      color: var(--muted);
+      color: var(--smoke);
       box-shadow: none;
       transition: background-color .15s ease-out, color .15s ease-out;
 
-      svg { width: 22px; height: 22px; }
+      /* Marca de la pestaña activa: barrita corta en el borde superior */
+      &::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 28px;
+        height: 3px;
+        border-radius: 0 0 2px 2px;
+        background: transparent;
+        transition: background-color .15s ease-out;
+      }
+
+      svg { width: 24px; height: 24px; }
 
       &.active {
         color: var(--sky);
-        background: var(--blue-dim);
-        transform: none;
+
+        &::before { background: var(--signal); }
       }
 
       /* Energía en rojo para distinguirla sin gritar */
       &[data-target="energia"] {
-        &.active { color: var(--danger-text); background: rgb(224 101 79 / .13); }
+        &.active {
+          color: var(--danger-text);
+
+          &::before { background: var(--danger); }
+        }
       }
 
       &:active { background: var(--surface-2); transform: none; }
@@ -557,11 +608,12 @@
 <body>
   <header>
     <h1>MANDO</h1>
+    <button type="button" id="hand-toggle" aria-pressed="false" aria-label="Barrita de scroll a la izquierda (modo zurdos)" title="Barrita de scroll a la izquierda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg></button>
     <span id="status">conectando…</span>
   </header>
 
   <main>
-    <!-- Ratón: botones arriba y touchpad abajo, al alcance del pulgar -->
+    <!-- Ratón: media y atrás/adelante arriba, touchpad, y los clics debajo -->
     <section class="screen active" id="screen-raton" aria-label="Ratón">
       <h2 style="margin-top: 0;">Media</h2>
       <div class="row" style="margin-top: 0;">
@@ -576,13 +628,18 @@
       </div>
 
       <div class="row row--2">
-        <button id="lclick">Clic izq.</button>
-        <button id="rclick">Clic dcho.</button>
+        <button data-k="back" aria-label="Atrás (navegador)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> Atrás</button>
+        <button data-k="fwd" aria-label="Adelante (navegador)">Adelante <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></button>
       </div>
 
       <div class="pad-wrap" style="margin-top: 8px;">
         <div id="pad">touchpad</div>
         <div id="scroll-strip" aria-label="Barra de scroll"><span>▲</span><span>▼</span></div>
+      </div>
+
+      <div class="clicks-row">
+        <button id="lclick">Clic izq.</button>
+        <button id="rclick">Clic dcho.</button>
       </div>
     </section>
 
@@ -655,10 +712,10 @@
   </main>
 
   <nav aria-label="Secciones del mando">
-    <button type="button" class="nav-btn active" data-target="raton"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></svg>Ratón</button>
-    <button type="button" class="nav-btn" data-target="pantalla"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>Pantalla</button>
-    <button type="button" class="nav-btn" data-target="accesos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>Accesos</button>
+    <button type="button" class="nav-btn active" data-target="raton" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2" width="14" height="20" rx="7"/><path d="M12 6v4"/></svg>Ratón</button>
     <button type="button" class="nav-btn" data-target="teclado"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 8h.01"/><path d="M12 12h.01"/><path d="M14 8h.01"/><path d="M16 12h.01"/><path d="M18 8h.01"/><path d="M6 8h.01"/><path d="M7 16h10"/><path d="M8 12h.01"/><rect width="20" height="16" x="2" y="4" rx="2"/></svg>Teclado</button>
+    <button type="button" class="nav-btn" data-target="accesos"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg>Accesos</button>
+    <button type="button" class="nav-btn" data-target="pantalla"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>Pantalla</button>
     <button type="button" class="nav-btn" data-target="energia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg>Energía</button>
   </nav>
 
@@ -713,7 +770,11 @@ scrRes.onchange = () => {
 
 document.querySelectorAll(".nav-btn").forEach(b =>
   b.onclick = () => {
-    document.querySelectorAll(".nav-btn").forEach(x => x.classList.toggle("active", x === b));
+    document.querySelectorAll(".nav-btn").forEach(x => {
+      const on = x === b;
+      x.classList.toggle("active", on);
+      if (on) x.setAttribute("aria-current", "page"); else x.removeAttribute("aria-current");
+    });
     document.querySelectorAll(".screen").forEach(s =>
       s.classList.toggle("active", s.id === "screen-" + b.dataset.target));
     syncScreenStream();
@@ -897,6 +958,19 @@ scrollStrip.ontouchend = e => {
 };
 document.getElementById("lclick").onclick = () => send({ t: "click", b: "left" });
 document.getElementById("rclick").onclick = () => send({ t: "click", b: "right" });
+
+// ── Modo zurdo: barrita de scroll a la izquierda (botón en la barra superior) ──
+const handToggle = document.getElementById("hand-toggle");
+function applyHandedness(lefty) {
+  document.body.classList.toggle("lefty", lefty);
+  handToggle.setAttribute("aria-pressed", String(lefty));
+}
+applyHandedness(localStorage.getItem("mando_lefty") === "1");
+handToggle.onclick = () => {
+  const lefty = !document.body.classList.contains("lefty");
+  applyHandedness(lefty);
+  localStorage.setItem("mando_lefty", lefty ? "1" : "0");
+};
 
 // ── Teclas ──
 document.querySelectorAll("[data-k]").forEach(b =>
