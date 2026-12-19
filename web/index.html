@@ -434,6 +434,14 @@
     gap: 8px;
 
     .wide { grid-column: span 3; }
+
+    /* Cluster de flechas en T invertida, como en un teclado de verdad */
+    .arrows {
+      grid-column: span 3;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
   }
 
   /* ── Pantalla (stream MJPEG con zoom, arrastre y tap = clic) ── */
@@ -695,11 +703,24 @@
         <button data-k="esc">Esc</button>
         <button data-k="enter">Enter</button>
         <button data-k="backspace" aria-label="Retroceso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5a2 2 0 0 0-1.344.519l-6.328 5.74a1 1 0 0 0 0 1.481l6.328 5.741A2 2 0 0 0 10 19h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z"/><path d="m12 9 6 6"/><path d="m18 9-6 6"/></svg></button>
-        <button data-k="left" aria-label="Cursor a la izquierda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
-        <button data-k="right" aria-label="Cursor a la derecha"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></button>
-        <button data-k="f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg> Pantalla comp.</button>
+        <div class="arrows" role="group" aria-label="Flechas de dirección">
+          <span></span>
+          <button data-k="up" aria-label="Cursor arriba"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg></button>
+          <span></span>
+          <button data-k="left" aria-label="Cursor a la izquierda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
+          <button data-k="down" aria-label="Cursor abajo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+          <button data-k="right" aria-label="Cursor a la derecha"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></button>
+        </div>
+        <button data-k="tab">Tab</button>
+        <button data-k="f5">F5</button>
+        <button data-k="f11">F11</button>
+        <button data-k="altf4" aria-label="Cerrar ventana (Alt+F4)">Alt+F4</button>
+        <button data-k="ctrlw" aria-label="Cerrar pestaña o ventana (Ctrl+W)">Ctrl+W</button>
+        <button data-k="m" aria-label="Silenciar el reproductor (tecla M, solo YouTube y similares)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z"/><path d="m16.5 14.5 5-5"/><path d="m16.5 9.5 5 5"/></svg> M</button>
+        <button class="wide" data-k="f"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg> Pantalla comp. (F)</button>
         <button class="wide" data-k="space">Espacio</button>
       </div>
+      <p class="hint">La <strong>F</strong> (pantalla completa) y la <strong>M</strong> (silencio) son atajos del reproductor: solo funcionan en YouTube y webs similares, con el vídeo en primer plano.</p>
     </section>
 
     <!-- Energía: aislada a propósito. Nada la comparte con el uso diario. -->

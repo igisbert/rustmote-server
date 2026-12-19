@@ -1585,16 +1585,19 @@ fn handle(m: Msg, a: &App) {
             let _ = e.text(&s);
         }
         Msg::Key { k } => {
-            // Browser back/forward: Alt+Left / Alt+Right.
-            if k == "back" || k == "fwd" {
-                let arrow = if k == "back" {
-                    Key::LeftArrow
-                } else {
-                    Key::RightArrow
-                };
-                let _ = e.key(Key::Alt, Direction::Press);
-                let _ = e.key(arrow, Direction::Click);
-                let _ = e.key(Key::Alt, Direction::Release);
+            // Two-key combos: hold the modifier, tap the key, release.
+            // (back/fwd are the browser history shortcuts Alt+Left/Right.)
+            let combo = match k.as_str() {
+                "back" => Some((Key::Alt, Key::LeftArrow)),
+                "fwd" => Some((Key::Alt, Key::RightArrow)),
+                "altf4" => Some((Key::Alt, Key::F4)),
+                "ctrlw" => Some((Key::Control, Key::Unicode('w'))),
+                _ => None,
+            };
+            if let Some((modifier, key)) = combo {
+                let _ = e.key(modifier, Direction::Press);
+                let _ = e.key(key, Direction::Click);
+                let _ = e.key(modifier, Direction::Release);
                 return;
             }
             let key = match k.as_str() {
@@ -1610,7 +1613,13 @@ fn handle(m: Msg, a: &App) {
                 "esc" => Key::Escape,
                 "left" => Key::LeftArrow,
                 "right" => Key::RightArrow,
+                "up" => Key::UpArrow,
+                "down" => Key::DownArrow,
+                "tab" => Key::Tab,
+                "f5" => Key::F5,
+                "f11" => Key::F11,
                 "f" => Key::Unicode('f'),
+                "m" => Key::Unicode('m'),
                 _ => return,
             };
             let _ = e.key(key, Direction::Click);
