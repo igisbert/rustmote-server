@@ -390,7 +390,19 @@
     grid-template-columns: repeat(3, 1fr);
     gap: 8px;
 
-    .wide { grid-column: span 3; }
+    /* Botones que en realidad mandan una letra (M, F): la letra va en la esquina */
+    .with-letter { position: relative; }
+
+    .key-letter {
+      position: absolute;
+      top: 4px;
+      right: 7px;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1;
+      color: var(--muted);
+      pointer-events: none;
+    }
 
     /* Cluster de flechas en T invertida, como en un teclado de verdad */
     .arrows {

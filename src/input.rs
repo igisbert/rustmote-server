@@ -89,7 +89,30 @@ pub(crate) async fn ws(
                 }
             }
         }
+        // Never leave Alt stuck down if the phone disconnects mid-switch.
+        {
+            let mut e = a.enigo.lock().unwrap();
+            let mut held = a.alt_held.lock().unwrap();
+            if *held {
+                let _ = e.key(Key::Alt, Direction::Release);
+                *held = false;
+            }
+        }
     })
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum AltTabAction {
+    Open,
+    Confirm,
+}
+
+fn alt_tab_action(alt_held: bool) -> AltTabAction {
+    if alt_held {
+        AltTabAction::Confirm
+    } else {
+        AltTabAction::Open
+    }
 }
 
 fn handle(m: Msg, a: &App) {
@@ -113,6 +136,25 @@ fn handle(m: Msg, a: &App) {
             let _ = e.text(&s);
         }
         Msg::Key { k } => {
+            // Alt+Tab is a toggle, not a combo: the first tap presses Alt
+            // and taps Tab, so the Windows switcher opens and stays up;
+            // the next tap releases Alt to confirm. While held, arrow taps
+            // navigate the switcher (arrows are plain keys, below).
+            if k == "alttab" {
+                let mut held = a.alt_held.lock().unwrap();
+                match alt_tab_action(*held) {
+                    AltTabAction::Open => {
+                        let _ = e.key(Key::Alt, Direction::Press);
+                        let _ = e.key(Key::Tab, Direction::Click);
+                        *held = true;
+                    }
+                    AltTabAction::Confirm => {
+                        let _ = e.key(Key::Alt, Direction::Release);
+                        *held = false;
+                    }
+                }
+                return;
+            }
             // Two-key combos: hold the modifier, tap the key, release.
             // (back/fwd are the browser history shortcuts Alt+Left/Right.)
             let combo = match k.as_str() {
@@ -120,6 +162,7 @@ fn handle(m: Msg, a: &App) {
                 "fwd" => Some((Key::Alt, Key::RightArrow)),
                 "altf4" => Some((Key::Alt, Key::F4)),
                 "ctrlw" => Some((Key::Control, Key::Unicode('w'))),
+                "ctrlt" => Some((Key::Control, Key::Unicode('t'))),
                 _ => None,
             };
             if let Some((modifier, key)) = combo {
@@ -232,6 +275,20 @@ mod tests {
             serde_json::from_str::<Msg>(r#"{"t":"key","k":"altf4"}"#),
             Ok(Msg::Key { .. })
         ));
+        assert!(matches!(
+            serde_json::from_str::<Msg>(r#"{"t":"key","k":"alttab"}"#),
+            Ok(Msg::Key { k } ) if k == "alttab"
+        ));
+        assert!(matches!(
+            serde_json::from_str::<Msg>(r#"{"t":"key","k":"ctrlt"}"#),
+            Ok(Msg::Key { k } ) if k == "ctrlt"
+        ));
+    }
+
+    #[test]
+    fn alt_tab_toggles_open_then_confirm() {
+        assert_eq!(alt_tab_action(false), AltTabAction::Open);
+        assert_eq!(alt_tab_action(true), AltTabAction::Confirm);
     }
 
     #[test]
