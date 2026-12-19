@@ -1,0 +1,249 @@
+use std::{collections::HashMap, process::Command, sync::Arc};
+
+use axum::{
+    extract::{
+        Query, State,
+        ws::{Message, WebSocketUpgrade},
+    },
+    http::StatusCode,
+    response::IntoResponse,
+};
+use enigo::{Axis, Button, Coordinate, Direction, Key, Keyboard, Mouse};
+use serde::Deserialize;
+
+use crate::screen::primary_monitor;
+use crate::search::build_search_url;
+use crate::state::{App, ok};
+#[derive(Deserialize)]
+#[serde(tag = "t", rename_all = "lowercase")]
+pub(crate) enum Msg {
+    Move {
+        dx: i32,
+        dy: i32,
+    },
+    Click {
+        b: String,
+    },
+    Scroll {
+        dy: i32,
+    },
+    Text {
+        s: String,
+    },
+    Key {
+        k: String,
+    },
+    Launch {
+        i: usize,
+    },
+    #[serde(rename = "search_open")]
+    SearchOpen {
+        i: usize,
+        q: String,
+    },
+    #[serde(rename = "open_url")]
+    OpenUrl {
+        url: String,
+    },
+    #[serde(rename = "tap_screen")]
+    TapScreen {
+        rx: f64,
+        ry: f64,
+        #[serde(default)]
+        right: bool,
+    },
+    Power {
+        a: String,
+    },
+}
+
+pub(crate) async fn ws(
+    w: WebSocketUpgrade,
+    State(a): State<Arc<App>>,
+    Query(q): Query<HashMap<String, String>>,
+) -> impl IntoResponse {
+    if !ok(&a, &q) {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
+    w.on_upgrade(move |mut s| async move {
+        let mut rx = a.events.subscribe();
+        loop {
+            tokio::select! {
+                incoming = s.recv() => {
+                    match incoming {
+                        Some(Ok(Message::Text(t))) => {
+                            if let Ok(m) = serde_json::from_str::<Msg>(&t) {
+                                handle(m, &a);
+                            }
+                        }
+                        Some(Ok(_)) => {}
+                        _ => break,
+                    }
+                }
+                ev = rx.recv() => {
+                    if matches!(ev, Ok("sync")) {
+                        if s.send(Message::Text("{\"t\":\"sync\"}".into())).await.is_err() {
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    })
+}
+
+fn handle(m: Msg, a: &App) {
+    let mut e = a.enigo.lock().unwrap();
+    match m {
+        Msg::Move { dx, dy } => {
+            let _ = e.move_mouse(dx, dy, Coordinate::Rel);
+        }
+        Msg::Click { b } => {
+            let btn = if b == "right" {
+                Button::Right
+            } else {
+                Button::Left
+            };
+            let _ = e.button(btn, Direction::Click);
+        }
+        Msg::Scroll { dy } => {
+            let _ = e.scroll(dy, Axis::Vertical);
+        }
+        Msg::Text { s } => {
+            let _ = e.text(&s);
+        }
+        Msg::Key { k } => {
+            // Two-key combos: hold the modifier, tap the key, release.
+            // (back/fwd are the browser history shortcuts Alt+Left/Right.)
+            let combo = match k.as_str() {
+                "back" => Some((Key::Alt, Key::LeftArrow)),
+                "fwd" => Some((Key::Alt, Key::RightArrow)),
+                "altf4" => Some((Key::Alt, Key::F4)),
+                "ctrlw" => Some((Key::Control, Key::Unicode('w'))),
+                _ => None,
+            };
+            if let Some((modifier, key)) = combo {
+                let _ = e.key(modifier, Direction::Press);
+                let _ = e.key(key, Direction::Click);
+                let _ = e.key(modifier, Direction::Release);
+                return;
+            }
+            let key = match k.as_str() {
+                "playpause" => Key::MediaPlayPause,
+                "next" => Key::MediaNextTrack,
+                "prev" => Key::MediaPrevTrack,
+                "volup" => Key::VolumeUp,
+                "voldown" => Key::VolumeDown,
+                "mute" => Key::VolumeMute,
+                "enter" => Key::Return,
+                "backspace" => Key::Backspace,
+                "space" => Key::Space,
+                "esc" => Key::Escape,
+                "left" => Key::LeftArrow,
+                "right" => Key::RightArrow,
+                "up" => Key::UpArrow,
+                "down" => Key::DownArrow,
+                "tab" => Key::Tab,
+                "f5" => Key::F5,
+                "f11" => Key::F11,
+                "f" => Key::Unicode('f'),
+                "m" => Key::Unicode('m'),
+                _ => return,
+            };
+            let _ = e.key(key, Direction::Click);
+        }
+        Msg::Launch { i } => {
+            let found = a.items.lock().unwrap().get(i).cloned();
+            if let Some(it) = &found {
+                if let Some(u) = &it.url {
+                    let _ = open::that(u);
+                } else if let Some(c) = &it.cmd {
+                    // Strip any surrounding quotes left over from older
+                    // configs, then: real paths (with \ or /) go through
+                    // ShellExecute, which handles spaces; bare command
+                    // names (spotify.exe) keep the PATH lookup via start.
+                    let c = c.trim();
+                    let c = c
+                        .strip_prefix('"')
+                        .and_then(|v| v.strip_suffix('"'))
+                        .unwrap_or(c);
+                    if c.contains('\\') || c.contains('/') {
+                        let _ = open::that(c);
+                    } else {
+                        let _ = Command::new("cmd").args(["/C", "start", "", c]).spawn();
+                    }
+                }
+            }
+        }
+        Msg::SearchOpen { i, q } => {
+            let query = q.trim();
+            if !query.is_empty() {
+                if let Some(s) = a.searches.lock().unwrap().get(i).cloned() {
+                    let url = build_search_url(&s.url_template, query);
+                    let _ = open::that(&url);
+                }
+            }
+        }
+        Msg::OpenUrl { url } => {
+            let u = url.trim();
+            if u.starts_with("http://") || u.starts_with("https://") {
+                let _ = open::that(u);
+            }
+        }
+        Msg::TapScreen { rx, ry, right } => {
+            if let Some(mon) = primary_monitor() {
+                if let (Ok(mx), Ok(my), Ok(mw), Ok(mh)) =
+                    (mon.x(), mon.y(), mon.width(), mon.height())
+                {
+                    let abs_x = mx + (rx.clamp(0.0, 1.0) * mw as f64).round() as i32;
+                    let abs_y = my + (ry.clamp(0.0, 1.0) * mh as f64).round() as i32;
+                    let _ = e.move_mouse(abs_x, abs_y, Coordinate::Abs);
+                    let btn = if right { Button::Right } else { Button::Left };
+                    let _ = e.button(btn, Direction::Click);
+                }
+            }
+        }
+        Msg::Power { a: act } => {
+            let _ = match act.as_str() {
+                "shutdown" => Command::new("shutdown").args(["/s", "/t", "0"]).spawn(),
+                "sleep" => Command::new("rundll32")
+                    .args(["powrprof.dll,SetSuspendState", "0,1,0"])
+                    .spawn(),
+                _ => return,
+            };
+        }
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn msg_deserializes_move_click_and_keys() {
+        assert!(matches!(
+            serde_json::from_str::<Msg>(r#"{"t":"move","dx":5,"dy":-2}"#),
+            Ok(Msg::Move { dx: 5, dy: -2 })
+        ));
+        assert!(matches!(
+            serde_json::from_str::<Msg>(r#"{"t":"click","b":"right"}"#),
+            Ok(Msg::Click { .. })
+        ));
+        assert!(matches!(
+            serde_json::from_str::<Msg>(r#"{"t":"key","k":"altf4"}"#),
+            Ok(Msg::Key { .. })
+        ));
+    }
+
+    #[test]
+    fn msg_tap_screen_right_defaults_to_false() {
+        assert!(matches!(
+            serde_json::from_str::<Msg>(r#"{"t":"tap_screen","rx":0.5,"ry":0.25}"#),
+            Ok(Msg::TapScreen { right: false, .. })
+        ));
+    }
+
+    #[test]
+    fn msg_rejects_unknown_tag() {
+        assert!(serde_json::from_str::<Msg>(r#"{"t":"nope"}"#).is_err());
+    }
+}

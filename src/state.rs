@@ -1,0 +1,44 @@
+use std::{collections::HashMap, path::PathBuf, sync::Mutex};
+
+use crate::config::{Item, SearchTarget};
+use crate::constants::PLACEHOLDER_TOKEN_PREFIX;
+use crate::icons::CustomIcon;
+
+pub(crate) struct App {
+    // Mutable so the local setup page can add/edit/remove launchers live.
+    pub(crate) items: Mutex<Vec<Item>>,
+    // Quick-search platforms shown in the mobile Accesos screen.
+    pub(crate) searches: Mutex<Vec<SearchTarget>>,
+    // User-supplied SVGs from the icons/ folder, loaded at startup.
+    // Every launcher icon is one of these files (e.g. hbomax.svg).
+    pub(crate) custom_icons: Vec<CustomIcon>,
+    // Mutable so the local setup page can change the token without a restart.
+    pub(crate) token: Mutex<String>,
+    pub(crate) port: Mutex<u16>,
+    pub(crate) bound_port: u16,
+    pub(crate) config_path: PathBuf,
+    pub(crate) enigo: Mutex<enigo::Enigo>,
+    pub(crate) http: reqwest::Client,
+    pub(crate) events: tokio::sync::broadcast::Sender<&'static str>,
+}
+
+pub(crate) fn token_is_set(token: &str) -> bool {
+    !token.is_empty() && !token.starts_with(PLACEHOLDER_TOKEN_PREFIX)
+}
+
+pub(crate) fn ok(app: &App, q: &HashMap<String, String>) -> bool {
+    let token = app.token.lock().unwrap();
+    token_is_set(&token) && q.get("t") == Some(&*token)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn token_is_set_rejects_empty_and_placeholder() {
+        assert!(!token_is_set(""));
+        assert!(!token_is_set("pon-aqui-un-token-largo-y-aleatorio"));
+        assert!(token_is_set("s3cret"));
+    }
+}
