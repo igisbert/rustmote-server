@@ -1,0 +1,31 @@
+  :root {
+    /* Resend reference, adapted: colors/radii/spacing only, system fonts. */
+    --bg: #000000;
+    --bg-inset: #000000;
+    --surface: #000000;
+    --surface-2: #0b0e14;
+    --surface-3: #11151c;
+    --line: #292d30;
+    --text: #f0f0f0;
+    --strong: #ffffff;
+    --muted: #a1a4a5;
+    --smoke: #abafb4;
+    --iron: #6e727a;
+    --accent: #9281f7;
+    --accent-hover: #baa7ff;
+    --accent-strong: #9281f7;
+    --accent-dim: rgb(146 129 247 / .16);
+    --signal: #3b9eff;
+    --sky: #70b8ff;
+    --blue-dim: rgb(59 158 255 / .12);
+    --danger-bg: rgb(255 100 101 / .08);
+    --danger-line: #7a3f3d;
+    --danger-text: #ff9592;
+    --danger-solid: rgb(255 100 101 / .18);
+    --danger: #ff9592;
+    --success: #3ad389;
+    --success-dim: rgb(58 211 137 / .12);
+    --radius: 6px;
+    --radius-lg: 16px;
+    color-scheme: dark;
+  }

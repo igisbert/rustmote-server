@@ -1,0 +1,143 @@
+import { token, send, onSync } from "./connection.js";
+
+// ── Iconos ──
+function loadItems() {
+  fetch(`/api/items?t=${encodeURIComponent(token || "")}`).then(r => r.json()).then(items => {
+    const grid = document.getElementById("grid");
+    grid.innerHTML = "";
+    items.forEach((it, i) => {
+      const b = document.createElement("button");
+      const iconSpan = document.createElement("span");
+      iconSpan.className = "launcher-icon";
+      iconSpan.innerHTML = it.iconSvg || "";
+      const label = document.createElement("span");
+      label.textContent = it.name;
+      b.append(iconSpan, label);
+      b.onclick = () => send({ t: "launch", i });
+      grid.append(b);
+    });
+  });
+}
+loadItems();
+
+// ── Buscador rápido ──
+const searchInput = document.getElementById("search-q");
+const searchBtns = document.getElementById("search-btns");
+const searchStatus = document.getElementById("search-status");
+const searchResultsWrap = document.getElementById("search-results-wrap");
+const searchResults = document.getElementById("search-results");
+const searchClose = document.getElementById("search-close");
+let searchTargets = [];
+
+function clearSearchResults() {
+  searchResults.innerHTML = "";
+  searchResultsWrap.hidden = true;
+}
+
+searchClose.onclick = () => {
+  clearSearchResults();
+  setSearchStatus("");
+};
+
+function setSearchStatus(msg) {
+  if (!msg) {
+    searchStatus.hidden = true;
+    searchStatus.textContent = "";
+  } else {
+    searchStatus.hidden = false;
+    searchStatus.textContent = msg;
+  }
+}
+
+async function runSearch(i) {
+  const q = searchInput.value.trim();
+  if (!q) {
+    searchInput.focus();
+    setSearchStatus("Escribe algo primero para buscar.");
+    return;
+  }
+  const target = searchTargets[i];
+  if (!target) return;
+
+  if (!target.resultsInMobile) {
+    clearSearchResults();
+    setSearchStatus(`Abriendo búsqueda en ${target.name}…`);
+    send({ t: "search_open", i, q });
+    return;
+  }
+
+  clearSearchResults();
+  setSearchStatus(`Buscando en ${target.name}…`);
+  try {
+    const r = await fetch(`/api/search?i=${i}&q=${encodeURIComponent(q)}&t=${encodeURIComponent(token || "")}`);
+    if (!r.ok) throw new Error("Error al buscar");
+    const data = await r.json();
+    if (data.mode === "results" && Array.isArray(data.results) && data.results.length > 0) {
+      setSearchStatus("");
+      searchResultsWrap.hidden = false;
+      data.results.forEach(item => {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "sr-card";
+        if (item.thumbnail) {
+          const img = document.createElement("img");
+          img.src = item.thumbnail;
+          img.alt = "";
+          img.loading = "lazy";
+          card.append(img);
+        }
+        const meta = document.createElement("div");
+        meta.className = "sr-meta";
+        const title = document.createElement("div");
+        title.className = "sr-title";
+        title.textContent = item.title;
+        const sub = document.createElement("div");
+        sub.className = "sr-sub";
+        sub.textContent = [item.channel, item.duration].filter(Boolean).join(" · ");
+        meta.append(title, sub);
+        card.append(meta);
+        card.onclick = () => {
+          send({ t: "open_url", url: item.url });
+          setSearchStatus(`Abriendo en el PC: ${item.title}`);
+        };
+        searchResults.append(card);
+      });
+    } else if (data.fallbackUrl) {
+      setSearchStatus("No se pudieron cargar resultados aquí; abriendo en el PC…");
+      send({ t: "open_url", url: data.fallbackUrl });
+    } else {
+      setSearchStatus("No se encontraron vídeos.");
+    }
+  } catch {
+    setSearchStatus("No se pudo buscar ahora mismo.");
+  }
+}
+
+function loadSearches() {
+  fetch(`/api/searches?t=${encodeURIComponent(token || "")}`).then(r => r.json()).then(list => {
+    searchTargets = list;
+    searchBtns.innerHTML = "";
+    list.forEach((s, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      const iconSpan = document.createElement("span");
+      iconSpan.className = "launcher-icon";
+      iconSpan.innerHTML = s.iconSvg || "";
+      const label = document.createElement("span");
+      label.textContent = s.name;
+      b.append(iconSpan, label);
+      b.onclick = () => runSearch(i);
+      searchBtns.append(b);
+    });
+  });
+}
+loadSearches();
+
+searchInput.addEventListener("keydown", e => {
+  if (e.key === "Enter" && searchTargets.length > 0) {
+    e.preventDefault();
+    runSearch(0);
+  }
+});
+
+onSync(() => { loadItems(); loadSearches(); });

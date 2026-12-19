@@ -6,7 +6,7 @@ from it.** No downloaded fonts (system stack substitutes Inter/Commit
 Mono), no hero/WebGL/marketing components, no weird extra components.
 This is a simple remote + setup page; it just needs to look clean.
 
-## Tokens (duplicated in both HTML files — keep in sync)
+## Tokens (single source: `web/assets/tokens.css`, loaded by both pages)
 
 | Token | Value | Use |
 |---|---|---|

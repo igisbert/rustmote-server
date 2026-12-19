@@ -1,0 +1,570 @@
+/* Solo mando: highlight táctil desactivado (el resto de la base va en base.css). */
+* { -webkit-tap-highlight-color: transparent; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 12px 16px 8px;
+
+    h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -.02em;
+      color: var(--strong);
+    }
+
+    #status {
+      font-size: 12px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--muted);
+      border: 1px solid var(--line);
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 4px 10px;
+
+      &.on {
+        color: var(--success);
+        background: var(--success-dim);
+        border-color: color-mix(in srgb, var(--success) 45%, var(--line));
+      }
+    }
+
+    /* Mano de la barrita de scroll: vive en la barra, fuera de la pantalla */
+    #hand-toggle {
+      min-height: 36px;
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      background: var(--surface);
+      color: var(--muted);
+
+      svg { width: 18px; height: 18px; vertical-align: 0; }
+
+      &[aria-pressed="true"] {
+        color: var(--strong);
+        background: var(--accent-dim);
+        border-color: var(--accent);
+      }
+    }
+  }
+
+  main {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .screen {
+    display: none;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 12px 12px;
+
+    &.active { display: flex; flex-direction: column; animation: screen-in .18s ease-out; }
+    &#screen-raton { overflow: hidden; }
+
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+  }
+
+  @keyframes screen-in {
+    from { opacity: .35; transform: translateY(4px); }
+    to { opacity: 1; transform: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .screen.active { animation: none; }
+    button, .nav-btn { transition: none; }
+  }
+
+  section h2 {
+    margin: 16px 2px 8px;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .pad-wrap {
+    flex: 1 1 160px;
+    min-height: 120px;
+    display: flex;
+    gap: 8px;
+  }
+
+  #pad {
+    flex: 1;
+    min-width: 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    touch-action: none;
+    display: grid;
+    place-items: center;
+    color: var(--muted);
+    font-size: 13px;
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    user-select: none;
+
+    /* flat black pad: the hairline border is the surface */
+
+    &:active { border-color: var(--accent); }
+  }
+
+  #scroll-strip {
+    flex: 0 0 52px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background:
+      repeating-linear-gradient(
+        to bottom,
+        transparent 0 11px,
+        rgb(255 255 255 / .08) 11px 12px
+      ),
+      var(--surface);
+    touch-action: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 0;
+    color: var(--muted);
+    font-size: 11px;
+    user-select: none;
+
+    &:active, &.active { border-color: var(--accent); color: var(--strong); }
+  }
+
+  .row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .row--2 { grid-template-columns: 1fr 1fr; }
+
+  /* Clics bajo el touchpad, al alcance del pulgar */
+  .clicks-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+
+    button { flex: 1; }
+  }
+
+  /* Modo zurdo: la barrita de scroll pasa a la izquierda del touchpad */
+  body.lefty .pad-wrap { flex-direction: row-reverse; }
+
+  button {
+    min-height: 48px;
+    padding: 12px 6px;
+    font-size: 15px;
+    font-weight: 500;
+    font-family: inherit;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface-2);
+    color: var(--strong);
+    cursor: pointer;
+    transition: background-color .15s ease-out, border-color .15s ease-out, transform .15s ease-out;
+
+    svg { width: 21px; height: 21px; vertical-align: -5px; }
+
+    &:active {
+      background: var(--surface-3);
+      transform: translateY(1px);
+    }
+  }
+
+  @media (hover: hover) {
+    button:hover {
+      background: var(--surface-3);
+      border-color: var(--strong);
+    }
+  }
+
+  /* ── Accesos ── */
+  #grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+
+    button {
+      padding: 16px 6px;
+      font-size: 14px;
+      line-height: 1.35;
+
+      .launcher-icon svg {
+        width: 27px;
+        height: 27px;
+        display: block;
+        margin: 0 auto 6px;
+      }
+    }
+  }
+
+  .hint { color: var(--muted); font-size: 13px; line-height: 1.5; padding: 0 2px; }
+
+  /* ── Buscador rápido en Accesos ── */
+  #search-q {
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 4px;
+    padding: 12px;
+    font-size: 16px;
+    font-family: inherit;
+    border-radius: var(--radius);
+    border: 1px solid var(--line);
+    background: var(--bg-inset);
+    color: var(--text);
+    caret-color: var(--accent);
+
+    &::placeholder { color: var(--muted); }
+    &:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
+  }
+
+  #search-btns {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+
+    button {
+      flex: 1 1 110px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 10px;
+      font-size: 14px;
+      font-weight: 600;
+
+      .launcher-icon svg {
+        width: 20px;
+        height: 20px;
+        display: block;
+      }
+    }
+  }
+
+  #search-status {
+    margin-top: 10px;
+  }
+
+  #search-results-wrap {
+    margin-top: 14px;
+    margin-bottom: 8px;
+
+    .sr-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    #search-close {
+      min-height: 0;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      background: transparent;
+      border: 1px solid var(--line);
+      color: var(--muted);
+      border-radius: 8px;
+    }
+  }
+
+  #search-results {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+
+    .sr-card {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 8px;
+      text-align: left;
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      color: var(--text);
+
+      img {
+        width: 96px;
+        height: 54px;
+        object-fit: cover;
+        border-radius: 6px;
+        flex: 0 0 auto;
+        background: var(--bg-inset);
+      }
+
+      .sr-meta {
+        min-width: 0;
+        flex: 1;
+      }
+
+      .sr-title {
+        font-size: 14px;
+        font-weight: 600;
+        line-height: 1.3;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+
+      .sr-sub {
+        font-size: 12px;
+        color: var(--muted);
+        margin-top: 3px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+    }
+  }
+
+  /* ── Teclado ── */
+  .row--text {
+    display: flex;
+    gap: 8px;
+    margin-top: 4px;
+  }
+
+  #txt {
+    flex: 1;
+    min-width: 0;
+    padding: 12px;
+    font-size: 16px;
+    font-family: inherit;
+    border-radius: var(--radius);
+    border: 1px solid var(--line);
+    background: var(--bg-inset);
+    color: var(--text);
+    caret-color: var(--accent);
+
+    &::placeholder { color: var(--muted); }
+    &:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
+  }
+
+  #send {
+    flex: 0 0 auto;
+    padding-inline: 18px;
+    background: transparent;
+    border-color: var(--line);
+    color: var(--strong);
+    font-weight: 600;
+
+    &:hover { background: var(--surface-2); border-color: var(--strong); }
+    &:active { background: var(--surface-3); }
+  }
+
+  .keys {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+
+    .wide { grid-column: span 3; }
+
+    /* Cluster de flechas en T invertida, como en un teclado de verdad */
+    .arrows {
+      grid-column: span 3;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+  }
+
+  /* ── Pantalla (stream MJPEG con zoom, arrastre y tap = clic) ── */
+  #screen-pantalla {
+    height: 100%;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  #screen-pantalla.active {
+    display: flex;
+  }
+
+  .scr-bar {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+
+    button, select {
+      min-height: 40px;
+      padding: 6px 10px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    select {
+      background: var(--surface-2);
+      color: var(--strong);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      font-family: inherit;
+    }
+
+    #scr-rclick.armed {
+      border-color: var(--accent);
+      background: var(--accent-dim);
+      color: var(--strong);
+    }
+
+    .scr-zoom-label {
+      margin-left: auto;
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      min-width: 38px;
+      text-align: right;
+    }
+  }
+
+  #scr-view {
+    position: relative;
+    flex: 1;
+    min-height: 260px;
+    overflow: hidden;
+    touch-action: none;
+    background: var(--bg-inset);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    user-select: none;
+  }
+
+  #scr-img {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+    pointer-events: none;
+    display: block;
+    max-width: none;
+    max-height: none;
+  }
+
+  .scr-tap {
+    position: absolute;
+    width: 22px;
+    height: 22px;
+    margin: -11px 0 0 -11px;
+    border-radius: 50%;
+    border: 2px solid var(--accent);
+    background: var(--accent-dim);
+    pointer-events: none;
+    animation: scrTap .35s ease-out forwards;
+  }
+
+  @keyframes scrTap {
+    from { transform: scale(.5); opacity: 1; }
+    to   { transform: scale(1.7); opacity: 0; }
+  }
+
+  /* ── Energía: zona peligrosa, alejada y con doble toque ── */
+  .power-btn {
+    min-height: 60px;
+    padding: 20px 12px;
+    font-size: 17px;
+    font-weight: 700;
+    border-radius: var(--radius-lg);
+    background: var(--danger-bg);
+    border-color: var(--danger-line);
+    color: var(--danger-text);
+    margin-top: 10px;
+
+    svg { width: 22px; height: 22px; vertical-align: -5px; margin-right: 6px; }
+
+    &.armed {
+      background: var(--danger-solid);
+      border-color: var(--danger-text);
+      color: var(--danger-text);
+    }
+  }
+
+  /* ── Barra inferior de pestañas ── */
+  nav {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+    padding: 0 4px env(safe-area-inset-bottom);
+
+    .nav-btn {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      padding: 12px 2px 9px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: .02em;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      color: var(--smoke);
+      box-shadow: none;
+      transition: background-color .15s ease-out, color .15s ease-out;
+
+      /* Marca de la pestaña activa: barrita corta en el borde superior */
+      &::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 28px;
+        height: 3px;
+        border-radius: 0 0 2px 2px;
+        background: transparent;
+        transition: background-color .15s ease-out;
+      }
+
+      svg { width: 24px; height: 24px; }
+
+      &.active {
+        color: var(--sky);
+
+        &::before { background: var(--signal); }
+      }
+
+      /* Energía en rojo para distinguirla sin gritar */
+      &[data-target="energia"] {
+        &.active {
+          color: var(--danger-text);
+
+          &::before { background: var(--danger); }
+        }
+      }
+
+      &:active { background: var(--surface-2); transform: none; }
+    }
+  }

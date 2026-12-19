@@ -19,6 +19,7 @@ mod screen;
 mod search;
 mod setup;
 mod state;
+mod web;
 
 use api::{index, items, search_exec, searches_list};
 use config::load_config;
@@ -76,6 +77,17 @@ async fn main() {
         .route("/api/search", get(search_exec))
         .route("/api/screen", get(screen_stream))
         .route("/ws", get(ws))
+        .route("/assets/tokens.css", get(web::tokens_css))
+        .route("/assets/base.css", get(web::base_css))
+        .route("/assets/index.css", get(web::index_css))
+        .route("/assets/setup.css", get(web::setup_css))
+        .route("/assets/js/setup.js", get(web::setup_js))
+        .route("/assets/js/connection.js", get(web::connection_js))
+        .route("/assets/js/screen.js", get(web::screen_js))
+        .route("/assets/js/touchpad.js", get(web::touchpad_js))
+        .route("/assets/js/apps.js", get(web::apps_js))
+        .route("/assets/js/control.js", get(web::control_js))
+        .route("/assets/js/index.js", get(web::index_js))
         .with_state(app);
 
     let l = tokio::net::TcpListener::bind(("0.0.0.0", port))
