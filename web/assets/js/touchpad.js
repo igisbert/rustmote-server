@@ -1,4 +1,5 @@
 import { send } from "./connection.js";
+import { getSensitivity } from "./settings.js";
 
 // ── Touchpad ──
 const pad = document.getElementById("pad");
@@ -17,7 +18,8 @@ pad.ontouchmove = e => {
     wasMulti = true;
     send({ t: "scroll", dy: Math.round(-dy * 0.3) });
   } else if (!wasMulti) {
-    send({ t: "move", dx: Math.round(dx * 1.8), dy: Math.round(dy * 1.8) });
+    const sens = getSensitivity();
+    send({ t: "move", dx: Math.round(dx * sens), dy: Math.round(dy * sens) });
   }
   last = t; moved = true;
 };
@@ -51,16 +53,3 @@ scrollStrip.ontouchend = e => {
 };
 document.getElementById("lclick").onclick = () => send({ t: "click", b: "left" });
 document.getElementById("rclick").onclick = () => send({ t: "click", b: "right" });
-
-// ── Modo zurdo: barrita de scroll a la izquierda (botón en la barra superior) ──
-const handToggle = document.getElementById("hand-toggle");
-function applyHandedness(lefty) {
-  document.body.classList.toggle("lefty", lefty);
-  handToggle.setAttribute("aria-pressed", String(lefty));
-}
-applyHandedness(localStorage.getItem("mando_lefty") === "1");
-handToggle.onclick = () => {
-  const lefty = !document.body.classList.contains("lefty");
-  applyHandedness(lefty);
-  localStorage.setItem("mando_lefty", lefty ? "1" : "0");
-};

@@ -1,4 +1,5 @@
 import { syncScreenStream, fitScreen } from "./screen.js";
+import "./settings.js";
 import "./touchpad.js";
 import "./control.js";
 import "./apps.js";

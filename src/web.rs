@@ -86,3 +86,10 @@ pub(crate) async fn index_js() -> impl IntoResponse {
         include_str!("../web/assets/js/index.js"),
     )
 }
+
+pub(crate) async fn settings_js() -> impl IntoResponse {
+    asset(
+        "text/javascript; charset=utf-8",
+        include_str!("../web/assets/js/settings.js"),
+    )
+}

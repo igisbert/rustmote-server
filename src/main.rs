@@ -89,6 +89,7 @@ async fn main() {
         .route("/assets/js/apps.js", get(web::apps_js))
         .route("/assets/js/control.js", get(web::control_js))
         .route("/assets/js/index.js", get(web::index_js))
+        .route("/assets/js/settings.js", get(web::settings_js))
         .with_state(app);
 
     let l = tokio::net::TcpListener::bind(("0.0.0.0", port))

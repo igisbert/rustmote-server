@@ -11,8 +11,7 @@
 </head>
 <body>
   <header>
-    <h1>MANDO</h1>
-    <button type="button" id="hand-toggle" aria-pressed="false" aria-label="Barrita de scroll a la izquierda (modo zurdos)" title="Barrita de scroll a la izquierda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3 4 7l4 4"/><path d="M4 7h16"/><path d="m16 21 4-4-4-4"/><path d="M20 17H4"/></svg></button>
+    <button type="button" id="menu-btn" aria-haspopup="dialog" aria-expanded="false" aria-label="Ajustes" title="Ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg></button>
     <span id="status">conectando…</span>
   </header>
 
@@ -133,6 +132,26 @@
     <button type="button" class="nav-btn" data-target="pantalla"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>Pantalla</button>
     <button type="button" class="nav-btn" data-target="energia"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg>Energía</button>
   </nav>
+
+  <!-- Ajustes: hoja inferior (bottom sheet) -->
+  <div id="sheet-backdrop" class="sheet-backdrop" hidden></div>
+  <section id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title" hidden>
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="sheet-head">
+      <h2 id="sheet-title">Ajustes</h2>
+      <button type="button" id="sheet-close" aria-label="Cerrar ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    </div>
+
+    <h3>General</h3>
+    <div class="setting-row"><span>Modo zurdo</span><button type="button" class="switch" id="set-lefty" role="switch" aria-checked="false" aria-label="Modo zurdo"></button></div>
+    <div class="setting-row"><span>Vibración</span><button type="button" class="switch" id="set-vibrate" role="switch" aria-checked="false" aria-label="Vibración al pulsar botones"></button></div>
+    <div class="setting-row"><span>Sonido</span><button type="button" class="switch" id="set-sound" role="switch" aria-checked="false" aria-label="Sonido al pulsar botones"></button></div>
+    <div class="setting-row"><span>Pantalla despierta</span><button type="button" class="switch" id="set-wakelock" role="switch" aria-checked="false" aria-label="Mantener la pantalla despierta"></button></div>
+
+    <h3>Ratón</h3>
+    <div class="setting-row"><label for="set-sens">Sensibilidad</label><span class="sens-controls"><input type="range" id="set-sens" min="1" max="3" step="0.1" value="1.8"><output id="sens-value" for="set-sens">1.8×</output></span></div>
+    <div class="setting-row"><span>Barrita de scroll</span><button type="button" class="switch" id="set-scrollstrip" role="switch" aria-checked="true" aria-label="Mostrar la barrita de scroll"></button></div>
+  </section>
 
 <script type="module" src="/assets/js/index.js"></script>
 </body>
