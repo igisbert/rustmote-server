@@ -10,6 +10,7 @@ use axum::{
 use serde::Deserialize;
 
 use crate::audio;
+use crate::bluetooth;
 use crate::config::search_icon_item;
 use crate::icons::{icon_svg, resolve_icon_key};
 use crate::search::{build_search_url, fetch_youtube_results};
@@ -119,6 +120,42 @@ pub(crate) struct AudioSetForm {
 #[derive(Deserialize)]
 pub(crate) struct VolumeForm {
     pub(crate) level: f32,
+}
+
+// ── Bluetooth del PC ──
+
+#[derive(Deserialize)]
+pub(crate) struct BluetoothForm {
+    pub(crate) on: bool,
+}
+
+pub(crate) async fn bluetooth_state(
+    State(a): State<Arc<App>>,
+    Query(q): Query<HashMap<String, String>>,
+) -> impl IntoResponse {
+    if !ok(&a, &q) {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
+    match tokio::task::spawn_blocking(bluetooth::get_state).await {
+        Ok(Ok(state)) => Json(state).into_response(),
+        Ok(Err(e)) => (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
+    }
+}
+
+pub(crate) async fn bluetooth_set(
+    State(a): State<Arc<App>>,
+    Query(q): Query<HashMap<String, String>>,
+    Json(form): Json<BluetoothForm>,
+) -> impl IntoResponse {
+    if !ok(&a, &q) {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
+    match tokio::task::spawn_blocking(move || bluetooth::set(form.on)).await {
+        Ok(Ok(())) => StatusCode::OK.into_response(),
+        Ok(Err(e)) => (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
+    }
 }
 
 pub(crate) async fn audio_state(

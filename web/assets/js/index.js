@@ -1,6 +1,6 @@
 import { syncScreenStream, fitScreen } from "./screen.js";
 import "./settings.js";
-import { loadAudio } from "./media.js";
+import { loadAudio, loadBluetooth } from "./media.js";
 import "./touchpad.js";
 import "./control.js";
 import "./apps.js";
@@ -17,6 +17,6 @@ document.querySelectorAll(".nav-btn").forEach(b =>
       s.classList.toggle("active", s.id === "screen-" + b.dataset.target));
     syncScreenStream();
     if (b.dataset.target === "pantalla") requestAnimationFrame(fitScreen);
-    if (b.dataset.target === "media") loadAudio();
+    if (b.dataset.target === "media") { loadAudio(); loadBluetooth(); }
   });
 document.addEventListener("visibilitychange", () => syncScreenStream());

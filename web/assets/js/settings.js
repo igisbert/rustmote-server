@@ -123,3 +123,4 @@ sens.oninput = () => {
   localStorage.setItem("mando_sens", sens.value);
   sensValue.textContent = `${Number(sens.value).toFixed(1)}×`;
 };
+

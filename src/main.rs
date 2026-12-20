@@ -11,6 +11,7 @@ use enigo::{Enigo, Settings};
 
 mod api;
 mod audio;
+mod bluetooth;
 mod config;
 mod constants;
 mod icons;
@@ -23,7 +24,8 @@ mod state;
 mod web;
 
 use api::{
-    audio_set_default, audio_set_volume, audio_state, index, items, search_exec, searches_list,
+    audio_set_default, audio_set_volume, audio_state, bluetooth_set, bluetooth_state, index, items,
+    search_exec, searches_list,
 };
 use config::load_config;
 use constants::EVENTS_CHANNEL_CAPACITY;
@@ -84,6 +86,7 @@ async fn main() {
         .route("/api/audio", get(audio_state))
         .route("/api/audio/default", post(audio_set_default))
         .route("/api/audio/volume", post(audio_set_volume))
+        .route("/api/bluetooth", get(bluetooth_state).post(bluetooth_set))
         .route("/ws", get(ws))
         .route("/assets/tokens.css", get(web::tokens_css))
         .route("/assets/base.css", get(web::base_css))

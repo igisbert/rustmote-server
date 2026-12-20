@@ -740,6 +740,8 @@
 
       &::after { transform: translateX(20px); background: var(--accent); }
     }
+
+    &:disabled { opacity: .45; }
   }
 
   .sens-controls {

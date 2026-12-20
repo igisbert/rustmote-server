@@ -1327,6 +1327,7 @@ dependencies = [
  "toml",
  "wasapi",
  "windows 0.62.2",
+ "windows-future",
  "xcap",
 ]
 

@@ -55,6 +55,40 @@ slider.addEventListener("change", async () => {
 });
 
 loadAudio();
+
+// ── Bluetooth del PC: interruptor junto a la salida de audio ──
+const btSwitch = document.getElementById("set-bluetooth");
+
+export async function loadBluetooth() {
+  try {
+    const r = await fetch(`/api/bluetooth?${auth()}`);
+    if (!r.ok) throw new Error(r.status);
+    const s = await r.json();
+    btSwitch.disabled = !s.supported;
+    btSwitch.setAttribute("aria-checked", String(s.on));
+  } catch {
+    btSwitch.disabled = true;
+  }
+}
+btSwitch.onclick = async () => {
+  const on = btSwitch.getAttribute("aria-checked") !== "true";
+  btSwitch.disabled = true;
+  try {
+    const r = await fetch(`/api/bluetooth?${auth()}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ on }),
+    });
+    if (!r.ok) throw new Error(r.status);
+    btSwitch.setAttribute("aria-checked", String(on));
+    loadAudio(); // la lista de dispositivos puede cambiar al encender/apagar
+  } catch {} finally {
+    btSwitch.disabled = false;
+    loadBluetooth();
+  }
+};
+
+loadBluetooth();
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") loadAudio();
+  if (document.visibilityState === "visible") { loadAudio(); loadBluetooth(); }
 });
