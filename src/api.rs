@@ -7,6 +7,9 @@ use axum::{
     response::{Html, IntoResponse, Redirect},
 };
 
+use serde::Deserialize;
+
+use crate::audio;
 use crate::config::search_icon_item;
 use crate::icons::{icon_svg, resolve_icon_key};
 use crate::search::{build_search_url, fetch_youtube_results};
@@ -103,5 +106,61 @@ pub(crate) async fn search_exec(
         let url = build_search_url(&target.url_template, query);
         let _ = open::that(&url);
         Json(serde_json::json!({ "mode": "opened", "url": url })).into_response()
+    }
+}
+
+// ── Audio: dispositivos de salida y volumen (COM en spawn_blocking) ──
+
+#[derive(Deserialize)]
+pub(crate) struct AudioSetForm {
+    pub(crate) id: String,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct VolumeForm {
+    pub(crate) level: f32,
+}
+
+pub(crate) async fn audio_state(
+    State(a): State<Arc<App>>,
+    Query(q): Query<HashMap<String, String>>,
+) -> impl IntoResponse {
+    if !ok(&a, &q) {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
+    match tokio::task::spawn_blocking(audio::get_state).await {
+        Ok(Ok(state)) => Json(state).into_response(),
+        Ok(Err(e)) => (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
+    }
+}
+
+pub(crate) async fn audio_set_default(
+    State(a): State<Arc<App>>,
+    Query(q): Query<HashMap<String, String>>,
+    Json(form): Json<AudioSetForm>,
+) -> impl IntoResponse {
+    if !ok(&a, &q) {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
+    match tokio::task::spawn_blocking(move || audio::set_default(&form.id)).await {
+        Ok(Ok(())) => StatusCode::OK.into_response(),
+        Ok(Err(e)) => (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
+    }
+}
+
+pub(crate) async fn audio_set_volume(
+    State(a): State<Arc<App>>,
+    Query(q): Query<HashMap<String, String>>,
+    Json(form): Json<VolumeForm>,
+) -> impl IntoResponse {
+    if !ok(&a, &q) {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
+    match tokio::task::spawn_blocking(move || audio::set_volume(form.level)).await {
+        Ok(Ok(())) => StatusCode::OK.into_response(),
+        Ok(Err(e)) => (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
     }
 }

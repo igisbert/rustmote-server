@@ -24,6 +24,9 @@ pub(crate) enum Msg {
     Click {
         b: String,
     },
+    Drag {
+        down: bool,
+    },
     Scroll {
         dy: i32,
     },
@@ -89,13 +92,20 @@ pub(crate) async fn ws(
                 }
             }
         }
-        // Never leave Alt stuck down if the phone disconnects mid-switch.
+        // Never leave Alt or the left button stuck down if the phone
+        // disconnects mid-switch or mid-drag.
         {
             let mut e = a.enigo.lock().unwrap();
-            let mut held = a.alt_held.lock().unwrap();
-            if *held {
+            let mut alt = a.alt_held.lock().unwrap();
+            if *alt {
                 let _ = e.key(Key::Alt, Direction::Release);
-                *held = false;
+                *alt = false;
+            }
+            drop(alt);
+            let mut drag = a.drag_held.lock().unwrap();
+            if *drag {
+                let _ = e.button(Button::Left, Direction::Release);
+                *drag = false;
             }
         }
     })
@@ -122,12 +132,21 @@ fn handle(m: Msg, a: &App) {
             let _ = e.move_mouse(dx, dy, Coordinate::Rel);
         }
         Msg::Click { b } => {
-            let btn = if b == "right" {
-                Button::Right
-            } else {
-                Button::Left
+            let btn = match b.as_str() {
+                "right" => Button::Right,
+                "middle" => Button::Middle,
+                _ => Button::Left,
             };
             let _ = e.button(btn, Direction::Click);
+        }
+        Msg::Drag { down } => {
+            let dir = if down {
+                Direction::Press
+            } else {
+                Direction::Release
+            };
+            let _ = e.button(Button::Left, dir);
+            *a.drag_held.lock().unwrap() = down;
         }
         Msg::Scroll { dy } => {
             let _ = e.scroll(dy, Axis::Vertical);
@@ -270,6 +289,14 @@ mod tests {
         assert!(matches!(
             serde_json::from_str::<Msg>(r#"{"t":"click","b":"right"}"#),
             Ok(Msg::Click { .. })
+        ));
+        assert!(matches!(
+            serde_json::from_str::<Msg>(r#"{"t":"click","b":"middle"}"#),
+            Ok(Msg::Click { .. })
+        ));
+        assert!(matches!(
+            serde_json::from_str::<Msg>(r#"{"t":"drag","down":true}"#),
+            Ok(Msg::Drag { down: true })
         ));
         assert!(matches!(
             serde_json::from_str::<Msg>(r#"{"t":"key","k":"altf4"}"#),

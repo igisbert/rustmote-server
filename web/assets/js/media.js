@@ -1,0 +1,60 @@
+import { token } from "./connection.js";
+
+// ── Media: volumen real y salida de audio (servidor: /api/audio*) ──
+const devicesEl = document.getElementById("audio-devices");
+const slider = document.getElementById("vol-slider");
+const muteBtn = document.getElementById("mute-btn");
+const auth = () => `t=${encodeURIComponent(token || "")}`;
+
+export async function loadAudio() {
+  try {
+    const r = await fetch(`/api/audio?${auth()}`);
+    if (!r.ok) throw new Error(r.status);
+    const state = await r.json();
+    slider.value = String(Math.round(state.volume * 100));
+    muteBtn.setAttribute("aria-pressed", String(state.muted));
+    devicesEl.replaceChildren(...state.devices.map(d => {
+      const b = document.createElement("button");
+      b.type = "button";
+      const current = d.id === state.defaultId;
+      b.className = "audio-device" + (current ? " current" : "");
+      b.setAttribute("aria-current", String(current));
+      const label = document.createElement("span");
+      label.textContent = d.name;
+      b.append(label);
+      if (current) {
+        const tick = document.createElement("span");
+        tick.className = "tick";
+        tick.textContent = "✓";
+        b.append(tick);
+      }
+      b.onclick = async () => {
+        await fetch(`/api/audio/default?${auth()}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ id: d.id }),
+        });
+        loadAudio();
+      };
+      return b;
+    }));
+  } catch {
+    const p = document.createElement("p");
+    p.className = "hint";
+    p.textContent = "No se pudo cargar el audio.";
+    devicesEl.replaceChildren(p);
+  }
+}
+
+slider.addEventListener("change", async () => {
+  await fetch(`/api/audio/volume?${auth()}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ level: slider.value / 100 }),
+  });
+});
+
+loadAudio();
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") loadAudio();
+});

@@ -10,6 +10,7 @@ use axum::{
 use enigo::{Enigo, Settings};
 
 mod api;
+mod audio;
 mod config;
 mod constants;
 mod icons;
@@ -21,7 +22,9 @@ mod setup;
 mod state;
 mod web;
 
-use api::{index, items, search_exec, searches_list};
+use api::{
+    audio_set_default, audio_set_volume, audio_state, index, items, search_exec, searches_list,
+};
 use config::load_config;
 use constants::EVENTS_CHANNEL_CAPACITY;
 use icons::load_custom_icons;
@@ -53,6 +56,7 @@ async fn main() {
         config_path,
         enigo: Mutex::new(Enigo::new(&Settings::default()).unwrap()),
         alt_held: Mutex::new(false),
+        drag_held: Mutex::new(false),
         http: reqwest::Client::new(),
         events,
     });
@@ -77,6 +81,9 @@ async fn main() {
         .route("/api/searches", get(searches_list))
         .route("/api/search", get(search_exec))
         .route("/api/screen", get(screen_stream))
+        .route("/api/audio", get(audio_state))
+        .route("/api/audio/default", post(audio_set_default))
+        .route("/api/audio/volume", post(audio_set_volume))
         .route("/ws", get(ws))
         .route("/assets/tokens.css", get(web::tokens_css))
         .route("/assets/base.css", get(web::base_css))
@@ -90,6 +97,7 @@ async fn main() {
         .route("/assets/js/control.js", get(web::control_js))
         .route("/assets/js/index.js", get(web::index_js))
         .route("/assets/js/settings.js", get(web::settings_js))
+        .route("/assets/js/media.js", get(web::media_js))
         .with_state(app);
 
     let l = tokio::net::TcpListener::bind(("0.0.0.0", port))
