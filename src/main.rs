@@ -25,7 +25,7 @@ mod web;
 
 use api::{
     audio_set_default, audio_set_volume, audio_state, bluetooth_set, bluetooth_state, index, items,
-    search_exec, searches_list,
+    power_schedule_cancel, power_schedule_get, power_schedule_set, search_exec, searches_list,
 };
 use config::load_config;
 use constants::EVENTS_CHANNEL_CAPACITY;
@@ -58,6 +58,7 @@ async fn main() {
         config_path,
         enigo: Mutex::new(Enigo::new(&Settings::default()).unwrap()),
         drag_held: Mutex::new(false),
+        shutdown_at: Mutex::new(None),
         http: reqwest::Client::new(),
         events,
     });
@@ -88,6 +89,11 @@ async fn main() {
         .route("/api/audio/default", post(audio_set_default))
         .route("/api/audio/volume", post(audio_set_volume))
         .route("/api/bluetooth", get(bluetooth_state).post(bluetooth_set))
+        .route(
+            "/api/power/schedule",
+            get(power_schedule_get).post(power_schedule_set),
+        )
+        .route("/api/power/cancel", post(power_schedule_cancel))
         .route("/ws", get(ws))
         .route("/assets/tokens.css", get(web::tokens_css))
         .route("/assets/base.css", get(web::base_css))

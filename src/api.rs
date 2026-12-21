@@ -1,4 +1,10 @@
-use std::{collections::HashMap, net::SocketAddr, sync::Arc};
+use std::{
+    collections::HashMap,
+    net::SocketAddr,
+    process::Command,
+    sync::Arc,
+    time::{Duration, SystemTime},
+};
 
 use axum::{
     Json,
@@ -198,6 +204,84 @@ pub(crate) async fn audio_set_volume(
     match tokio::task::spawn_blocking(move || audio::set_volume(form.level)).await {
         Ok(Ok(())) => StatusCode::OK.into_response(),
         Ok(Err(e)) => (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
+    }
+}
+
+// ── Apagado programado: shutdown /s /t N nativo de Windows (cancelable con /a) ──
+
+fn epoch_secs(t: SystemTime) -> u64 {
+    t.duration_since(SystemTime::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+#[derive(Deserialize)]
+pub(crate) struct ScheduleForm {
+    pub(crate) minutes: u64,
+}
+
+pub(crate) async fn power_schedule_get(
+    State(a): State<Arc<App>>,
+    Query(q): Query<HashMap<String, String>>,
+) -> impl IntoResponse {
+    if !ok(&a, &q) {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
+    let now = SystemTime::now();
+    let mut stored = a.shutdown_at.lock().unwrap();
+    if let Some(at) = *stored {
+        if at <= now {
+            *stored = None;
+        }
+    }
+    Json(serde_json::json!({
+        "shutdown_at": stored.map(epoch_secs),
+        "server_now": epoch_secs(now),
+    }))
+    .into_response()
+}
+
+pub(crate) async fn power_schedule_set(
+    State(a): State<Arc<App>>,
+    Query(q): Query<HashMap<String, String>>,
+    Json(form): Json<ScheduleForm>,
+) -> impl IntoResponse {
+    if !ok(&a, &q) {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
+    if !(1..=1440).contains(&form.minutes) {
+        return (StatusCode::BAD_REQUEST, "Minutos fuera de rango (1-1440).").into_response();
+    }
+    let seconds = form.minutes * 60;
+    match Command::new("shutdown")
+        .args(["/s", "/t", &seconds.to_string()])
+        .spawn()
+    {
+        Ok(_) => {
+            let now = SystemTime::now();
+            let at = now + Duration::from_secs(seconds);
+            *a.shutdown_at.lock().unwrap() = Some(at);
+            Json(serde_json::json!({
+                "shutdown_at": epoch_secs(at),
+                "server_now": epoch_secs(now),
+            }))
+            .into_response()
+        }
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
+    }
+}
+
+pub(crate) async fn power_schedule_cancel(
+    State(a): State<Arc<App>>,
+    Query(q): Query<HashMap<String, String>>,
+) -> impl IntoResponse {
+    if !ok(&a, &q) {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
+    *a.shutdown_at.lock().unwrap() = None;
+    match Command::new("shutdown").args(["/a"]).spawn() {
+        Ok(_) => StatusCode::OK.into_response(),
         Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
     }
 }

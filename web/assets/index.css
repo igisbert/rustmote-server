@@ -570,6 +570,51 @@
     }
   }
 
+  .sched-min-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 10px;
+
+    label { font-size: 15px; color: var(--muted); }
+
+    input {
+      flex: 1;
+      max-width: 170px;
+      padding: 12px;
+      font-size: 16px;
+      font-family: inherit;
+      text-align: center;
+      border-radius: var(--radius);
+      border: 1px solid var(--line);
+      background: var(--bg-inset);
+      color: var(--strong);
+    }
+  }
+
+  #sched-btn { width: 100%; }
+
+  .sched-count {
+    margin-top: 12px;
+    padding: 16px;
+    border: 1px solid var(--danger-line);
+    border-radius: var(--radius-lg);
+    background: var(--danger-bg);
+    text-align: center;
+
+    &[hidden] { display: none; }
+  }
+
+  .sched-remaining {
+    font-size: 34px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--danger-text);
+  }
+
+  .sched-cancel { width: 100%; }
+
   /* ── Barra inferior de pestañas ── */
   nav {
     display: grid;

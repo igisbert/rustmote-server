@@ -1,4 +1,4 @@
-use std::{collections::HashMap, path::PathBuf, sync::Mutex};
+use std::{collections::HashMap, path::PathBuf, sync::Mutex, time::SystemTime};
 
 use crate::config::{Item, SearchTarget};
 use crate::constants::PLACEHOLDER_TOKEN_PREFIX;
@@ -20,6 +20,8 @@ pub(crate) struct App {
     pub(crate) enigo: Mutex<enigo::Enigo>,
     // True while the left button is locked down by the drag toggle.
     pub(crate) drag_held: Mutex<bool>,
+    // Instant (epoch) of a shutdown scheduled through the API, if any.
+    pub(crate) shutdown_at: Mutex<Option<SystemTime>>,
     pub(crate) http: reqwest::Client,
     pub(crate) events: tokio::sync::broadcast::Sender<&'static str>,
 }
