@@ -658,17 +658,19 @@
     &.open { transform: none; }
 
     h3 {
-      margin: 18px 0 2px;
-      font-size: 12px;
-      font-weight: 500;
+      margin: 30px 0 8px;
+      font-size: 14px;
+      font-weight: 600;
       letter-spacing: .08em;
       text-transform: uppercase;
-      color: var(--muted);
+      color: var(--smoke);
     }
   }
 
   .sheet-body {
     overflow-y: auto;
+
+    #sheet & h3:first-of-type { margin-top: 14px; }
     min-height: 0;
     /* Sangra hasta el borde derecho de la hoja: la barra queda fuera del
        contenido (que conserva el padding de 20px, alineado con la cabecera) */
@@ -696,7 +698,7 @@
 
     h2 {
       margin: 0;
-      font-size: 15px;
+      font-size: 20px;
       font-weight: 600;
       letter-spacing: 0;
       text-transform: none;
