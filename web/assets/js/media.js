@@ -66,6 +66,11 @@ slider.addEventListener("change", async () => {
   });
 });
 
+// Los botones subir/bajar/mute mandan teclas multimedia: refrescar el
+// estado para que el slider y el mute reflejen el cambio al momento.
+document.querySelectorAll(".vol-row button").forEach(b =>
+  b.addEventListener("click", () => setTimeout(loadAudio, 250)));
+
 loadAudio();
 
 // ── Bluetooth del PC: interruptor junto a la salida de audio ──
