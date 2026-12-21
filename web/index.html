@@ -143,10 +143,14 @@
       <h2>Apagado programado</h2>
       <div id="sched-setup">
         <div class="sched-min-row">
-          <label for="sched-min">En minutos</label>
-          <input type="number" id="sched-min" min="1" max="1440" value="15" inputmode="numeric">
+          <span>En</span>
+          <div class="seg" role="group" aria-label="Unidad de tiempo">
+            <button type="button" id="unit-min" aria-pressed="true">Minutos</button>
+            <button type="button" id="unit-hours" aria-pressed="false">Horas</button>
+          </div>
+          <input type="text" id="sched-min" value="15" inputmode="decimal" autocomplete="off" aria-label="Cantidad">
         </div>
-        <button class="power-btn" id="sched-btn">Apagar en <span id="sched-min-label">15</span> min</button>
+        <button class="power-btn" id="sched-btn">Apagar en <span id="sched-min-label">15 min</span></button>
       </div>
       <div id="sched-count" class="sched-count" hidden>
         <div class="sched-remaining" id="sched-remaining">15:00</div>

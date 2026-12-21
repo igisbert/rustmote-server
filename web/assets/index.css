@@ -577,7 +577,7 @@
     gap: 12px;
     margin-top: 10px;
 
-    label { font-size: 15px; color: var(--muted); }
+    > span { font-size: 15px; color: var(--muted); }
 
     input {
       flex: 1;
@@ -594,6 +594,26 @@
   }
 
   #sched-btn { width: 100%; }
+
+  .seg {
+    display: flex;
+    flex: 0 0 auto;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+
+    button {
+      min-height: 44px;
+      padding: 8px 14px;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 600;
+
+      &[aria-pressed="true"] { background: var(--accent-dim); color: var(--strong); }
+    }
+  }
 
   .sched-count {
     margin-top: 12px;

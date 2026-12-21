@@ -107,9 +107,50 @@ export async function loadSchedule() {
   clearSched();
 }
 
+// Unidad elegida: minutos u horas (en horas se aceptan decimales con . o ,)
+let schedUnit = "min";
+const unitMinBtn = document.getElementById("unit-min");
+const unitHoursBtn = document.getElementById("unit-hours");
+
+function schedTotalMins() {
+  const v = parseFloat(String(schedMin.value).replace(",", "."));
+  if (!Number.isFinite(v) || v <= 0) return null;
+  return Math.round(schedUnit === "hours" ? v * 60 : v);
+}
+function fmtHours(h) {
+  return h.toFixed(2).replace(/\.?0+$/, "").replace(".", ",");
+}
+function schedLabel() {
+  const t = schedTotalMins();
+  if (t === null) return schedUnit === "hours" ? "1 hora" : "15 min";
+  const mins = Math.min(1440, Math.max(1, t));
+  if (schedUnit !== "hours") return `${mins} min`;
+  const h = Math.floor(mins / 60), m = mins % 60;
+  if (m === 0) return h === 1 ? "1 hora" : `${h} horas`;
+  if (h === 0) return `${mins} minutos`;
+  const raw = parseFloat(String(schedMin.value).replace(",", ".")) * 60;
+  const tilde = Math.abs(raw - mins) > 0.001 ? "~" : "";
+  return `${tilde}${h} ${h === 1 ? "hora" : "horas"} y ${m} ${m === 1 ? "minuto" : "minutos"}`;
+}
+function refreshSchedLabel() {
+  schedMinLabel.textContent = schedLabel();
+}
+function setSchedUnit(u) {
+  if (u === schedUnit) return;
+  const total = schedTotalMins();
+  schedUnit = u;
+  unitMinBtn.setAttribute("aria-pressed", String(u === "min"));
+  unitHoursBtn.setAttribute("aria-pressed", String(u === "hours"));
+  if (total !== null) {
+    schedMin.value = u === "hours" ? fmtHours(total / 60) : String(Math.min(1440, Math.max(1, total)));
+  }
+  refreshSchedLabel();
+}
+unitMinBtn.onclick = () => setSchedUnit("min");
+unitHoursBtn.onclick = () => setSchedUnit("hours");
+
 async function doSchedule() {
-  const mins = Math.min(1440, Math.max(1, parseInt(schedMin.value) || 15));
-  schedMin.value = String(mins);
+  const mins = Math.min(1440, Math.max(1, schedTotalMins() ?? 15));
   try {
     const r = await fetch(`/api/power/schedule?${schedAuth()}`, {
       method: "POST",
@@ -124,10 +165,7 @@ async function doSchedule() {
     showSched();
   } catch {}
 }
-schedMin.oninput = () => {
-  const v = parseInt(schedMin.value);
-  schedMinLabel.textContent = String(Number.isFinite(v) && v > 0 ? Math.min(1440, v) : 15);
-};
+schedMin.oninput = refreshSchedLabel;
 const schedOriginal = schedBtn.innerHTML;
 let schedArmTimer;
 function disarmSched() {
@@ -137,14 +175,13 @@ function disarmSched() {
   delete schedBtn.dataset.armed;
 }
 schedBtn.onclick = () => {
-  const mins = Math.min(1440, Math.max(1, parseInt(schedMin.value) || 15));
   if (schedBtn.dataset.armed) {
     disarmSched();
     doSchedule();
   } else {
     schedBtn.dataset.armed = "1";
     schedBtn.classList.add("armed");
-    schedBtn.textContent = `Pulsa otra vez para apagar en ${mins} min`;
+    schedBtn.textContent = `Pulsa otra vez para apagar en ${schedLabel()}`;
     schedArmTimer = setTimeout(disarmSched, 3500);
   }
 };
