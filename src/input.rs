@@ -84,8 +84,14 @@ pub(crate) async fn ws(
                     }
                 }
                 ev = rx.recv() => {
-                    if matches!(ev, Ok("sync")) {
-                        if s.send(Message::Text("{\"t\":\"sync\"}".into())).await.is_err() {
+                    let msg = match ev {
+                        Ok("sync") => Some("{\"t\":\"sync\"}"),
+                        Ok("bt_on") => Some("{\"t\":\"bluetooth\",\"on\":true}"),
+                        Ok("bt_off") => Some("{\"t\":\"bluetooth\",\"on\":false}"),
+                        _ => None,
+                    };
+                    if let Some(m) = msg {
+                        if s.send(Message::Text(m.into())).await.is_err() {
                             break;
                         }
                     }

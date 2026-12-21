@@ -5,8 +5,11 @@ use std::sync::Once;
 use std::time::Duration;
 
 use serde::Serialize;
+use tokio::sync::broadcast;
 use windows::Devices::Radios::{Radio, RadioKind, RadioState};
+use windows::Foundation::TypedEventHandler;
 use windows::Win32::System::Com::CoIncrementMTAUsage;
+use windows::core::{IInspectable, Ref};
 use windows_future::IAsyncOperation;
 
 #[derive(Serialize)]
@@ -77,4 +80,33 @@ pub(crate) fn set(on: bool) -> Result<(), String> {
     let target = if on { RadioState::On } else { RadioState::Off };
     wait(radio.SetStateAsync(target).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
     Ok(())
+}
+
+pub(crate) fn watch(events: broadcast::Sender<&'static str>) {
+    tokio::task::spawn_blocking(move || {
+        init_com();
+        let Ok(Some(radio)) = find_bluetooth_radio() else {
+            return;
+        };
+        let handler = TypedEventHandler::<Radio, IInspectable>::new(
+            move |sender: Ref<Radio>, _args: Ref<IInspectable>| {
+                if let Some(radio) = sender.as_ref() {
+                    if let Ok(state) = radio.State() {
+                        let ev = if state == RadioState::On {
+                            "bt_on"
+                        } else {
+                            "bt_off"
+                        };
+                        let _ = events.send(ev);
+                    }
+                }
+                Ok(())
+            },
+        );
+        if radio.StateChanged(&handler).is_ok() {
+            // Mantener vivo el objeto Radio durante toda la vida del proceso
+            // para que Windows siga entregando eventos StateChanged.
+            std::mem::forget(radio);
+        }
+    });
 }

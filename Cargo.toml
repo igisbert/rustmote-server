@@ -18,6 +18,6 @@ tokio = { version = "1.54.2", features = ["full"] }
 tokio-stream = "0.1"
 toml = "1.2.3"
 wasapi = "0.28.0"
-windows = { version = "0.62.2", features = ["Win32_Media_Audio", "Win32_System_Com", "Devices_Radios"] }
+windows = { version = "0.62.2", features = ["Win32_Media_Audio", "Win32_System_Com", "Devices_Radios", "Foundation"] }
 windows-future = "0.3.2"
 xcap = "0.10"

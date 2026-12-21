@@ -1,4 +1,4 @@
-import { token } from "./connection.js";
+import { token, onSync, onBluetooth } from "./connection.js";
 
 // ── Media: volumen real y salida de audio (servidor: /api/audio*) ──
 const devicesEl = document.getElementById("audio-devices");
@@ -16,7 +16,7 @@ export async function loadAudio() {
     devicesEl.replaceChildren(...state.devices.map(d => {
       const b = document.createElement("button");
       b.type = "button";
-      const current = d.id === state.defaultId;
+      const current = d.id === state.default_id;
       b.className = "audio-device" + (current ? " current" : "");
       b.setAttribute("aria-current", String(current));
       const label = document.createElement("span");
@@ -88,7 +88,9 @@ btSwitch.onclick = async () => {
   }
 };
 
-loadBluetooth();
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") { loadAudio(); loadBluetooth(); }
+onBluetooth(on => {
+  btSwitch.disabled = false;
+  btSwitch.setAttribute("aria-checked", String(on));
+  setTimeout(loadAudio, 400);
 });
+onSync(() => { loadAudio(); loadBluetooth(); });

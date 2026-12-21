@@ -63,6 +63,8 @@ async fn main() {
         events,
     });
 
+    bluetooth::watch(app.events.clone());
+
     // Local setup page: only reachable from this PC (loopback), where the
     // owner picks the token and scans the QR shown on that same page.
     // The terminal never prints the QR: when this runs from the system
