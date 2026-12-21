@@ -670,6 +670,10 @@
   .sheet-body {
     overflow-y: auto;
     min-height: 0;
+    /* Sangra hasta el borde derecho de la hoja: la barra queda fuera del
+       contenido (que conserva el padding de 20px, alineado con la cabecera) */
+    margin-right: -20px;
+    padding-right: 20px;
     padding-bottom: calc(20px + env(safe-area-inset-bottom));
     scrollbar-width: thin;
     scrollbar-color: var(--line) transparent;
