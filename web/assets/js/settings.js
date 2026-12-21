@@ -54,6 +54,9 @@ document.addEventListener("keydown", e => {
 function applyLefty(on) {
   document.body.classList.toggle("lefty", on);
 }
+function applyDockInvert(on) {
+  document.body.classList.toggle("dock-inverted", on);
+}
 function applyScrollStrip(visible) {
   document.body.classList.toggle("no-scrollstrip", !visible);
 }
@@ -114,6 +117,7 @@ function bindSwitch(id, key, def, apply) {
   };
 }
 bindSwitch("set-lefty", "mando_lefty", false, applyLefty);
+bindSwitch("set-dockinvert", "mando_dock_inverted", false, applyDockInvert);
 bindSwitch("set-vibrate", "mando_vibrate", false, () => {});
 bindSwitch("set-sound", "mando_sound", false, () => {});
 bindSwitch("set-wakelock", "mando_wakelock", false, applyWakeLock);

@@ -701,6 +701,16 @@
     }
   }
 
+  /* Dock invertido: orden visual espejado (Energía … Ratón) */
+  body.dock-inverted nav {
+    .nav-btn:nth-child(1) { order: 6; }
+    .nav-btn:nth-child(2) { order: 5; }
+    .nav-btn:nth-child(3) { order: 4; }
+    .nav-btn:nth-child(4) { order: 3; }
+    .nav-btn:nth-child(5) { order: 2; }
+    .nav-btn:nth-child(6) { order: 1; }
+  }
+
   /* ── Ajustes: hoja inferior (bottom sheet) ── */
   .sheet-backdrop {
     position: fixed;
