@@ -6,6 +6,16 @@ const slider = document.getElementById("vol-slider");
 const muteBtn = document.getElementById("mute-btn");
 const auth = () => `t=${encodeURIComponent(token || "")}`;
 
+// Dispositivos ocultados a mano desde los ajustes (ids de endpoint).
+const HIDDEN_AUDIO_KEY = "mando_hidden_audio";
+export function hiddenAudioIds() {
+  try { return new Set(JSON.parse(localStorage.getItem(HIDDEN_AUDIO_KEY) || "[]")); }
+  catch { return new Set(); }
+}
+export function setHiddenAudioIds(set) {
+  localStorage.setItem(HIDDEN_AUDIO_KEY, JSON.stringify([...set]));
+}
+
 export async function loadAudio() {
   try {
     const r = await fetch(`/api/audio?${auth()}`);
@@ -13,7 +23,9 @@ export async function loadAudio() {
     const state = await r.json();
     slider.value = String(Math.round(state.volume * 100));
     muteBtn.setAttribute("aria-pressed", String(state.muted));
-    devicesEl.replaceChildren(...state.devices.map(d => {
+    const hidden = hiddenAudioIds();
+    const visible = state.devices.filter(d => !hidden.has(d.id) || d.id === state.default_id);
+    devicesEl.replaceChildren(...visible.map(d => {
       const b = document.createElement("button");
       b.type = "button";
       const current = d.id === state.default_id;

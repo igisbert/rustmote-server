@@ -160,6 +160,7 @@
       <button type="button" id="sheet-close" aria-label="Cerrar ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
     </div>
 
+    <div class="sheet-body">
     <h3>General</h3>
     <div class="setting-row"><span>Modo zurdo</span><button type="button" class="switch" id="set-lefty" role="switch" aria-checked="false" aria-label="Modo zurdo"></button></div>
     <div class="setting-row"><span>Vibración</span><button type="button" class="switch" id="set-vibrate" role="switch" aria-checked="false" aria-label="Vibración al pulsar botones"></button></div>
@@ -169,6 +170,10 @@
     <h3>Ratón</h3>
     <div class="setting-row"><label for="set-sens">Sensibilidad</label><span class="sens-controls"><input type="range" id="set-sens" min="1" max="3" step="0.1" value="1.8"><output id="sens-value" for="set-sens">1.8×</output></span></div>
     <div class="setting-row"><span>Barrita de scroll</span><button type="button" class="switch" id="set-scrollstrip" role="switch" aria-checked="true" aria-label="Mostrar la barrita de scroll"></button></div>
+
+    <h3>Audio</h3>
+    <div id="audio-hide-list"><p class="hint">Cargando…</p></div>
+    </div>
   </section>
 
 <script type="module" src="/assets/js/index.js"></script>

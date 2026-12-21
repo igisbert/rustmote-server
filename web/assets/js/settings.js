@@ -1,3 +1,6 @@
+import { token } from "./connection.js";
+import { hiddenAudioIds, setHiddenAudioIds, loadAudio } from "./media.js";
+
 // ── Ajustes: hoja inferior y preferencias (localStorage, claves mando_*) ──
 const $ = id => document.getElementById(id);
 
@@ -30,6 +33,7 @@ function openSheet() {
     backdrop.classList.add("open");
   });
   menuBtn.setAttribute("aria-expanded", "true");
+  loadAudioVisibility();
   closeBtn.focus({ preventScroll: true });
 }
 function closeSheet() {
@@ -123,4 +127,53 @@ sens.oninput = () => {
   localStorage.setItem("mando_sens", sens.value);
   sensValue.textContent = `${Number(sens.value).toFixed(1)}×`;
 };
+
+// ── Audio: ocultar dispositivos de la lista de Media (localStorage) ──
+const EYE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="3"/></svg>';
+const EYE_OFF_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="3"/><path d="m4 4 16 16"/></svg>';
+
+async function loadAudioVisibility() {
+  const list = $("audio-hide-list");
+  try {
+    const r = await fetch(`/api/audio?t=${encodeURIComponent(token || "")}`);
+    if (!r.ok) throw new Error(r.status);
+    const state = await r.json();
+    const hidden = hiddenAudioIds();
+    list.replaceChildren(...state.devices.map(d => {
+      const isHidden = hidden.has(d.id);
+      const row = document.createElement("div");
+      row.className = "setting-row" + (isHidden ? " is-hidden" : "");
+      const name = document.createElement("span");
+      name.textContent = d.name;
+      row.append(name);
+      if (d.id === state.default_id) {
+        const tick = document.createElement("span");
+        tick.className = "tick";
+        tick.textContent = "✓";
+        row.append(tick);
+      }
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "vis-btn";
+      btn.innerHTML = isHidden ? EYE_OFF_SVG : EYE_SVG;
+      btn.disabled = d.id === state.default_id; // el predeterminado no se oculta
+      btn.setAttribute("aria-pressed", String(isHidden));
+      btn.setAttribute("aria-label", `${isHidden ? "Mostrar" : "Ocultar"} ${d.name}`);
+      btn.onclick = () => {
+        const s = hiddenAudioIds();
+        if (s.has(d.id)) s.delete(d.id); else s.add(d.id);
+        setHiddenAudioIds(s);
+        loadAudio(); // refresca la lista de Media al momento
+        loadAudioVisibility();
+      };
+      row.append(btn);
+      return row;
+    }));
+  } catch {
+    const p = document.createElement("p");
+    p.className = "hint";
+    p.textContent = "No se pudo cargar el audio.";
+    list.replaceChildren(p);
+  }
+}
 
