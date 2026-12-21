@@ -18,8 +18,6 @@ pub(crate) struct App {
     pub(crate) bound_port: u16,
     pub(crate) config_path: PathBuf,
     pub(crate) enigo: Mutex<enigo::Enigo>,
-    // True while Alt is held down by the Alt+Tab window switcher toggle.
-    pub(crate) alt_held: Mutex<bool>,
     // True while the left button is locked down by the drag toggle.
     pub(crate) drag_held: Mutex<bool>,
     pub(crate) http: reqwest::Client,

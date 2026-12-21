@@ -57,7 +57,6 @@ async fn main() {
         bound_port: port,
         config_path,
         enigo: Mutex::new(Enigo::new(&Settings::default()).unwrap()),
-        alt_held: Mutex::new(false),
         drag_held: Mutex::new(false),
         http: reqwest::Client::new(),
         events,

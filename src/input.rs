@@ -98,16 +98,10 @@ pub(crate) async fn ws(
                 }
             }
         }
-        // Never leave Alt or the left button stuck down if the phone
-        // disconnects mid-switch or mid-drag.
+        // Never leave the left button stuck down if the phone disconnects
+        // mid-drag.
         {
             let mut e = a.enigo.lock().unwrap();
-            let mut alt = a.alt_held.lock().unwrap();
-            if *alt {
-                let _ = e.key(Key::Alt, Direction::Release);
-                *alt = false;
-            }
-            drop(alt);
             let mut drag = a.drag_held.lock().unwrap();
             if *drag {
                 let _ = e.button(Button::Left, Direction::Release);
@@ -115,20 +109,6 @@ pub(crate) async fn ws(
             }
         }
     })
-}
-
-#[derive(Debug, PartialEq, Eq)]
-enum AltTabAction {
-    Open,
-    Confirm,
-}
-
-fn alt_tab_action(alt_held: bool) -> AltTabAction {
-    if alt_held {
-        AltTabAction::Confirm
-    } else {
-        AltTabAction::Open
-    }
 }
 
 fn handle(m: Msg, a: &App) {
@@ -161,26 +141,9 @@ fn handle(m: Msg, a: &App) {
             let _ = e.text(&s);
         }
         Msg::Key { k } => {
-            // Alt+Tab is a toggle, not a combo: the first tap presses Alt
-            // and taps Tab, so the Windows switcher opens and stays up;
-            // the next tap releases Alt to confirm. While held, arrow taps
-            // navigate the switcher (arrows are plain keys, below).
-            if k == "alttab" {
-                let mut held = a.alt_held.lock().unwrap();
-                match alt_tab_action(*held) {
-                    AltTabAction::Open => {
-                        let _ = e.key(Key::Alt, Direction::Press);
-                        let _ = e.key(Key::Tab, Direction::Click);
-                        *held = true;
-                    }
-                    AltTabAction::Confirm => {
-                        let _ = e.key(Key::Alt, Direction::Release);
-                        *held = false;
-                    }
-                }
-                return;
-            }
             // Two-key combos: hold the modifier, tap the key, release.
+            // Win+Tab abre la Vista de tareas y se queda abierta sola:
+            // sin modificadores retenidos no hay estado que desincronizar.
             // (back/fwd are the browser history shortcuts Alt+Left/Right.)
             let combo = match k.as_str() {
                 "back" => Some((Key::Alt, Key::LeftArrow)),
@@ -188,6 +151,7 @@ fn handle(m: Msg, a: &App) {
                 "altf4" => Some((Key::Alt, Key::F4)),
                 "ctrlw" => Some((Key::Control, Key::Unicode('w'))),
                 "ctrlt" => Some((Key::Control, Key::Unicode('t'))),
+                "wintab" => Some((Key::Meta, Key::Tab)),
                 _ => None,
             };
             if let Some((modifier, key)) = combo {
@@ -309,19 +273,13 @@ mod tests {
             Ok(Msg::Key { .. })
         ));
         assert!(matches!(
-            serde_json::from_str::<Msg>(r#"{"t":"key","k":"alttab"}"#),
-            Ok(Msg::Key { k } ) if k == "alttab"
+            serde_json::from_str::<Msg>(r#"{"t":"key","k":"wintab"}"#),
+            Ok(Msg::Key { k } ) if k == "wintab"
         ));
         assert!(matches!(
             serde_json::from_str::<Msg>(r#"{"t":"key","k":"ctrlt"}"#),
             Ok(Msg::Key { k } ) if k == "ctrlt"
         ));
-    }
-
-    #[test]
-    fn alt_tab_toggles_open_then_confirm() {
-        assert_eq!(alt_tab_action(false), AltTabAction::Open);
-        assert_eq!(alt_tab_action(true), AltTabAction::Confirm);
     }
 
     #[test]
