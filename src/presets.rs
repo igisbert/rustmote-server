@@ -4,17 +4,26 @@
 // HBO Max, Hulu and Paramount+ 404 (or land on a marketing page), so
 // they are launcher-only presets (PRESETS) or gone.
 pub const SEARCH_PRESETS: &[(&str, &str, &str, bool)] = &[
+    // Directos primero: {slug} lleva al canal en directo con solo el nombre.
+    (
+        "YouTube (directo)",
+        "youtube",
+        "https://www.youtube.com/@{slug}/live",
+        false,
+    ),
+    (
+        "Twitch (directo)",
+        "twitch",
+        "https://www.twitch.tv/{slug}",
+        false,
+    ),
+    ("Kick (directo)", "kick", "https://kick.com/{slug}", false),
+    // Búsquedas: {q} lleva a la página de resultados del servicio.
     (
         "YouTube",
         "youtube",
         "https://www.youtube.com/results?search_query={q}",
         true,
-    ),
-    (
-        "YouTube (@canal)",
-        "youtube",
-        "https://www.youtube.com/@{slug}",
-        false,
     ),
     (
         "Prime Video",
@@ -59,18 +68,11 @@ pub const SEARCH_PRESETS: &[(&str, &str, &str, bool)] = &[
         false,
     ),
     (
-        "Twitch (canal)",
-        "twitch",
-        "https://www.twitch.tv/{slug}",
-        false,
-    ),
-    (
         "Twitch (buscar)",
         "twitch",
         "https://www.twitch.tv/search?term={q}",
         false,
     ),
-    ("Kick (canal)", "kick", "https://kick.com/{slug}", false),
     (
         "Spotify",
         "spotify",

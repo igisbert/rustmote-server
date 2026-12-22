@@ -337,6 +337,16 @@
     }
   }
 
+  .search-group-label {
+    flex-basis: 100%;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
   #search-status {
     margin-top: 10px;
   }

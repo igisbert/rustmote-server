@@ -139,7 +139,7 @@ function loadSearches() {
         searchBtns.append(hintEl("Sin buscadores todavía, añádelos en /setup desde el PC"));
         return;
       }
-      list.forEach((s, i) => {
+      const makeBtn = (s, i) => {
         const b = document.createElement("button");
         b.type = "button";
         const iconSpan = document.createElement("span");
@@ -149,7 +149,20 @@ function loadSearches() {
         label.textContent = s.name;
         b.append(iconSpan, label);
         b.onclick = () => runSearch(i);
-        searchBtns.append(b);
+        return b;
+      };
+      const entries = list.map((s, i) => ({ s, i }));
+      const groups = [
+        ["Directo", entries.filter(e => e.s.direct)],
+        ["Buscar", entries.filter(e => !e.s.direct)],
+      ];
+      groups.forEach(([label, items]) => {
+        if (!items.length) return;
+        const head = document.createElement("span");
+        head.className = "search-group-label";
+        head.textContent = label;
+        searchBtns.append(head);
+        items.forEach(({ s, i }) => searchBtns.append(makeBtn(s, i)));
       });
     })
     .catch(() => {

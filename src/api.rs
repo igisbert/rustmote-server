@@ -74,6 +74,7 @@ pub(crate) async fn searches_list(
                 "icon": resolve_icon_key(&item, &a.custom_icons),
                 "iconSvg": icon_svg(&item, &a.custom_icons),
                 "resultsInMobile": s.results_in_mobile,
+                "direct": s.url_template.contains("{slug}") && !s.url_template.contains("{q}"),
             })
         })
         .collect();
