@@ -50,6 +50,38 @@ document.addEventListener("keydown", e => {
   if (e.key === "Escape" && !sheet.hidden) closeSheet();
 });
 
+// ── Cerrar deslizando hacia abajo desde la cabecera (tirador/título) ──
+const dragZones = [sheet.querySelector(".sheet-handle"), sheet.querySelector(".sheet-head")];
+let dragStartY = null, dragDy = 0;
+function dragBegin(e) {
+  if (e.target.closest("#sheet-close")) return;
+  dragStartY = e.clientY;
+  dragDy = 0;
+  sheet.style.transition = "none";
+  sheet.setPointerCapture?.(e.pointerId);
+}
+dragZones.forEach(el => el?.addEventListener("pointerdown", dragBegin));
+document.addEventListener("pointermove", e => {
+  if (dragStartY === null) return;
+  dragDy = Math.max(0, e.clientY - dragStartY);
+  sheet.style.transform = `translateY(${dragDy}px)`;
+});
+function dragEnd() {
+  if (dragStartY === null) return;
+  const shouldClose = dragDy > 90;
+  dragStartY = null;
+  dragDy = 0;
+  if (shouldClose) {
+    closeSheet();
+    requestAnimationFrame(() => { sheet.style.transform = ""; });
+  } else {
+    sheet.style.transition = "";
+    sheet.style.transform = "";
+  }
+}
+document.addEventListener("pointerup", dragEnd);
+document.addEventListener("pointercancel", dragEnd);
+
 // ── Aplicadores de cada ajuste ──
 function applyLefty(on) {
   document.body.classList.toggle("lefty", on);
@@ -123,6 +155,20 @@ bindSwitch("set-sound", "mando_sound", false, () => {});
 bindSwitch("set-wakelock", "mando_wakelock", false, applyWakeLock);
 bindSwitch("set-scrollstrip", "mando_scrollstrip", true, applyScrollStrip);
 
+// Sin soporte de la API, el interruptor se deshabilita en vez de mentir
+if (!("vibrate" in navigator)) {
+  const el = $("set-vibrate");
+  el.disabled = true;
+  el.setAttribute("aria-checked", "false");
+  setPrefBool("mando_vibrate", false);
+}
+if (!("wakeLock" in navigator)) {
+  const el = $("set-wakelock");
+  el.disabled = true;
+  el.setAttribute("aria-checked", "false");
+  setPrefBool("mando_wakelock", false);
+}
+
 // ── Sensibilidad del touchpad ──
 const sens = $("set-sens"), sensValue = $("sens-value");
 sens.value = String(getSensitivity());
@@ -170,6 +216,7 @@ async function loadAudioVisibility() {
         loadAudio(); // refresca la lista de Media al momento
         loadAudioVisibility();
       };
+      name.onclick = () => btn.click(); // tocar el nombre alterna el ojo
       row.append(btn);
       return row;
     }));

@@ -1,8 +1,12 @@
 /* Solo mando: highlight táctil desactivado (el resto de la base va en base.css). */
 * { -webkit-tap-highlight-color: transparent; }
 
+  html { background: var(--bg); }
+
   body {
-    margin: 0;
+    margin: 0 auto;
+    width: 100%;
+    max-width: 720px;
     background: var(--bg);
     color: var(--text);
     font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -764,6 +768,8 @@
     right: 0;
     bottom: 0;
     z-index: 41;
+    max-width: 720px;
+    margin-inline: auto;
     max-height: 85dvh;
     display: flex;
     flex-direction: column;
@@ -802,15 +808,26 @@
 
   .sheet-handle {
     flex: 0 0 auto;
-    width: 36px;
-    height: 4px;
-    margin: 4px auto 12px;
-    border-radius: var(--radius);
-    background: var(--line);
+    width: 72px;
+    height: 24px;
+    margin: 0 auto 6px;
+    cursor: grab;
+    touch-action: none;
+
+    &::before {
+      content: "";
+      display: block;
+      width: 36px;
+      height: 4px;
+      margin: 10px auto;
+      border-radius: var(--radius);
+      background: var(--line);
+    }
   }
 
   .sheet-head {
     flex: 0 0 auto;
+    touch-action: none;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -847,6 +864,10 @@
     &:last-child { border-bottom: 0; }
 
     &.is-hidden > span { opacity: .5; }
+
+    label { cursor: pointer; }
+
+    &:has(.switch:disabled) label { opacity: .45; }
 
     .tick { color: var(--accent); font-weight: 600; }
   }

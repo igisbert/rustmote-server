@@ -43,7 +43,7 @@
     <!-- Media: transporte, volumen y salida de audio -->
     <section class="screen" id="screen-media" aria-label="Media">
       <h2>Salida de audio</h2>
-      <div class="setting-row"><span>Bluetooth</span><button type="button" class="switch" id="set-bluetooth" role="switch" aria-checked="false" aria-label="Bluetooth del PC"></button></div>
+      <div class="setting-row"><label for="set-bluetooth">Bluetooth</label><button type="button" class="switch" id="set-bluetooth" role="switch" aria-checked="false" aria-label="Bluetooth del PC"></button></div>
       <div id="audio-devices"><p class="hint" id="audio-status">Cargando…</p></div>
       <h2>Volumen</h2>
       <div class="vol-row">
@@ -200,15 +200,15 @@
 
     <div class="sheet-body">
     <h3>General</h3>
-    <div class="setting-row"><span>Modo zurdo</span><button type="button" class="switch" id="set-lefty" role="switch" aria-checked="false" aria-label="Modo zurdo"></button></div>
-    <div class="setting-row"><span>Invertir dock</span><button type="button" class="switch" id="set-dockinvert" role="switch" aria-checked="false" aria-label="Invertir el orden del dock"></button></div>
-    <div class="setting-row"><span>Vibración</span><button type="button" class="switch" id="set-vibrate" role="switch" aria-checked="false" aria-label="Vibración al pulsar botones"></button></div>
-    <div class="setting-row"><span>Sonido</span><button type="button" class="switch" id="set-sound" role="switch" aria-checked="false" aria-label="Sonido al pulsar botones"></button></div>
-    <div class="setting-row"><span>Pantalla despierta</span><button type="button" class="switch" id="set-wakelock" role="switch" aria-checked="false" aria-label="Mantener la pantalla despierta"></button></div>
+    <div class="setting-row"><label for="set-lefty">Modo zurdo</label><button type="button" class="switch" id="set-lefty" role="switch" aria-checked="false" aria-label="Modo zurdo"></button></div>
+    <div class="setting-row"><label for="set-dockinvert">Invertir dock</label><button type="button" class="switch" id="set-dockinvert" role="switch" aria-checked="false" aria-label="Invertir el orden del dock"></button></div>
+    <div class="setting-row"><label for="set-vibrate">Vibración</label><button type="button" class="switch" id="set-vibrate" role="switch" aria-checked="false" aria-label="Vibración al pulsar botones"></button></div>
+    <div class="setting-row"><label for="set-sound">Sonido</label><button type="button" class="switch" id="set-sound" role="switch" aria-checked="false" aria-label="Sonido al pulsar botones"></button></div>
+    <div class="setting-row"><label for="set-wakelock">Pantalla despierta</label><button type="button" class="switch" id="set-wakelock" role="switch" aria-checked="false" aria-label="Mantener la pantalla despierta"></button></div>
 
     <h3>Ratón</h3>
     <div class="setting-row"><label for="set-sens">Sensibilidad</label><span class="sens-controls"><input type="range" id="set-sens" min="1" max="3" step="0.1" value="1.8"><output id="sens-value" for="set-sens">1.8×</output></span></div>
-    <div class="setting-row"><span>Barrita de scroll</span><button type="button" class="switch" id="set-scrollstrip" role="switch" aria-checked="true" aria-label="Mostrar la barrita de scroll"></button></div>
+    <div class="setting-row"><label for="set-scrollstrip">Barrita de scroll</label><button type="button" class="switch" id="set-scrollstrip" role="switch" aria-checked="true" aria-label="Mostrar la barrita de scroll"></button></div>
 
     <h3>Audio</h3>
     <div id="audio-hide-list"><p class="hint">Cargando…</p></div>
