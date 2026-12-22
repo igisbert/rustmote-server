@@ -69,7 +69,7 @@ function connect() {
   };
   ws.onclose = () => {
     stopPing();
-    statusEl.textContent = "sin conexión — reintentando";
+    statusEl.textContent = "sin conexión, reintentando";
     statusEl.className = "";
     retryTimer = setTimeout(connect, retryDelay);
     retryDelay = Math.min(30000, retryDelay * 2);

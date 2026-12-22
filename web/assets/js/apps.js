@@ -1,12 +1,23 @@
 import { token, send, onSync } from "./connection.js";
 
 // ── Iconos ──
+function hintEl(texto) {
+  const p = document.createElement("p");
+  p.className = "hint";
+  p.textContent = texto;
+  return p;
+}
+
 function loadItems() {
   const grid = document.getElementById("grid");
   fetch(`/api/items?t=${encodeURIComponent(token || "")}`)
     .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(items => {
       grid.innerHTML = "";
+      if (items.length === 0) {
+        grid.append(hintEl("Sin atajos todavía, añádelos en /setup desde el PC"));
+        return;
+      }
       items.forEach((it, i) => {
         const b = document.createElement("button");
         const iconSpan = document.createElement("span");
@@ -20,10 +31,7 @@ function loadItems() {
       });
     })
     .catch(() => {
-      const p = document.createElement("p");
-      p.className = "hint";
-      p.textContent = "Sin conexión con el PC";
-      grid.replaceChildren(p);
+      grid.replaceChildren(hintEl("Sin conexión con el PC"));
     });
 }
 loadItems();
@@ -127,6 +135,10 @@ function loadSearches() {
     .then(list => {
       searchTargets = list;
       searchBtns.innerHTML = "";
+      if (list.length === 0) {
+        searchBtns.append(hintEl("Sin buscadores todavía, añádelos en /setup desde el PC"));
+        return;
+      }
       list.forEach((s, i) => {
         const b = document.createElement("button");
         b.type = "button";
@@ -141,10 +153,7 @@ function loadSearches() {
       });
     })
     .catch(() => {
-      const p = document.createElement("p");
-      p.className = "hint";
-      p.textContent = "Sin conexión con el PC";
-      searchBtns.replaceChildren(p);
+      searchBtns.replaceChildren(hintEl("Sin conexión con el PC"));
     });
 }
 loadSearches();
