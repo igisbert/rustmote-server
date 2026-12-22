@@ -205,6 +205,9 @@
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 8px;
+
+    /* Iconos del bloque un pelín más grandes: su tinta iguala a la del resto */
+    svg { width: 26px; height: 26px; }
   }
 
   .audio-device {
