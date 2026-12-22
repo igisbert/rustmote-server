@@ -1,10 +1,15 @@
 use std::{
     collections::HashMap,
     net::SocketAddr,
+    os::windows::process::CommandExt,
     process::Command,
     sync::Arc,
     time::{Duration, SystemTime},
 };
+
+// The release exe has no console; without this flag Windows flashes a
+// temporary console window for every console child process we spawn.
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 use axum::{
     Json,
@@ -301,6 +306,7 @@ pub(crate) async fn power_schedule_set(
     let seconds = form.minutes * 60;
     match Command::new("shutdown")
         .args(["/s", "/t", &seconds.to_string()])
+        .creation_flags(CREATE_NO_WINDOW)
         .spawn()
     {
         Ok(_) => {
@@ -325,7 +331,11 @@ pub(crate) async fn power_schedule_cancel(
         return StatusCode::UNAUTHORIZED.into_response();
     }
     *a.shutdown_at.lock().unwrap() = None;
-    match Command::new("shutdown").args(["/a"]).spawn() {
+    match Command::new("shutdown")
+        .args(["/a"])
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn()
+    {
         Ok(_) => StatusCode::OK.into_response(),
         Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
     }

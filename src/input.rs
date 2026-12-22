@@ -1,4 +1,13 @@
-use std::{collections::HashMap, process::Command, sync::Arc};
+use std::{
+    collections::HashMap,
+    os::windows::process::CommandExt,
+    process::Command,
+    sync::Arc,
+};
+
+// The release exe has no console; without this flag Windows flashes a
+// temporary console window for every console child process we spawn.
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 use axum::{
     extract::{
@@ -252,7 +261,10 @@ fn handle(m: Msg, a: &App) {
                     } else if let Some(p) = crate::programs::resolve_bare(c) {
                         let _ = open::that(&p);
                     } else {
-                        let _ = Command::new("cmd").args(["/C", "start", "", c]).spawn();
+                        let _ = Command::new("cmd")
+                            .args(["/C", "start", "", c])
+                            .creation_flags(CREATE_NO_WINDOW)
+                            .spawn();
                     }
                 }
             }
@@ -287,10 +299,17 @@ fn handle(m: Msg, a: &App) {
         }
         Msg::Power { a: act } => {
             let _ = match act.as_str() {
-                "shutdown" => Command::new("shutdown").args(["/s", "/t", "0"]).spawn(),
-                "restart" => Command::new("shutdown").args(["/r", "/t", "0"]).spawn(),
+                "shutdown" => Command::new("shutdown")
+                    .args(["/s", "/t", "0"])
+                    .creation_flags(CREATE_NO_WINDOW)
+                    .spawn(),
+                "restart" => Command::new("shutdown")
+                    .args(["/r", "/t", "0"])
+                    .creation_flags(CREATE_NO_WINDOW)
+                    .spawn(),
                 "sleep" => Command::new("rundll32")
                     .args(["powrprof.dll,SetSuspendState", "0,1,0"])
+                    .creation_flags(CREATE_NO_WINDOW)
                     .spawn(),
                 _ => return,
             };
