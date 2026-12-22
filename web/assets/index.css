@@ -133,6 +133,18 @@
     /* flat black pad: the hairline border is the surface */
 
     &:active { border-color: var(--accent); }
+
+    &.holding { border-color: var(--accent); }
+  }
+
+  .pad-hints {
+    text-transform: none;
+    letter-spacing: normal;
+    line-height: 1.9;
+    text-align: center;
+    pointer-events: none;
+
+    span { display: block; }
   }
 
   #scroll-strip {

@@ -30,6 +30,8 @@ pub(crate) enum Msg {
     Ping,
     Scroll {
         dy: i32,
+        #[serde(default)]
+        ctrl: bool,
     },
     Text {
         s: String,
@@ -146,8 +148,14 @@ fn handle(m: Msg, a: &App) {
             let _ = e.button(Button::Left, dir);
             *a.drag_held.lock().unwrap() = down;
         }
-        Msg::Scroll { dy } => {
-            let _ = e.scroll(dy, Axis::Vertical);
+        Msg::Scroll { dy, ctrl } => {
+            if ctrl {
+                let _ = e.key(Key::Control, Direction::Press);
+                let _ = e.scroll(dy, Axis::Vertical);
+                let _ = e.key(Key::Control, Direction::Release);
+            } else {
+                let _ = e.scroll(dy, Axis::Vertical);
+            }
         }
         Msg::Text { s } => {
             let _ = e.text(&s);
