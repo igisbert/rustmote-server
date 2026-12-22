@@ -320,7 +320,7 @@
     margin-top: 10px;
 
     button {
-      flex: 1 1 110px;
+      flex: 0 0 calc((100% - 16px) / 3); /* siempre 3 por fila, sin crecer si la fila va incompleta */
       display: inline-flex;
       align-items: center;
       justify-content: center;
