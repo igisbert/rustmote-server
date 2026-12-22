@@ -188,6 +188,7 @@ fn handle(m: Msg, a: &App) {
                 "zoomout" => Some((Key::Control, Key::Unicode('-'))),
                 "zoomreset" => Some((Key::Control, Key::Unicode('0'))),
                 "winl" => Some((Key::Meta, Key::Unicode('l'))),
+                "wind" => Some((Key::Meta, Key::Unicode('d'))),
                 "nextvid" => Some((Key::Shift, Key::Unicode('n'))),
                 // Shift+punto físico, no el carácter '>' (enigo lo resolvía mal)
                 "speed" => Some((Key::Shift, Key::Unicode('.'))),
@@ -346,6 +347,7 @@ mod tests {
             "zoomout",
             "zoomreset",
             "winl",
+            "wind",
             "nextvid",
             "delete",
         ] {

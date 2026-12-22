@@ -57,6 +57,30 @@ armable(document.getElementById("off"), "apagar", { t: "power", a: "shutdown" })
 armable(document.getElementById("restart"), "reiniciar", { t: "power", a: "restart" });
 armable(document.getElementById("sleep"), "suspender", { t: "power", a: "sleep" });
 
+// Alt+F4 destructivo: doble toque con texto cortito que no rompe la celda
+// (la confirmación pinta el botón en rojo solo mientras está armado).
+const altf4Btn = document.getElementById("altf4-btn");
+const altf4Original = altf4Btn.innerHTML;
+let altf4Timer;
+altf4Btn.onclick = () => {
+  if (altf4Btn.dataset.armed) {
+    clearTimeout(altf4Timer);
+    altf4Btn.classList.remove("armed");
+    altf4Btn.innerHTML = altf4Original;
+    delete altf4Btn.dataset.armed;
+    send({ t: "key", k: "altf4" });
+  } else {
+    altf4Btn.dataset.armed = "1";
+    altf4Btn.classList.add("armed");
+    altf4Btn.textContent = "¿Seguro?";
+    altf4Timer = setTimeout(() => {
+      altf4Btn.classList.remove("armed");
+      altf4Btn.innerHTML = altf4Original;
+      delete altf4Btn.dataset.armed;
+    }, 3500);
+  }
+};
+
 // ── Apagado programado: cuenta atrás local, reconciliada con el servidor ──
 const schedSetup = document.getElementById("sched-setup");
 const schedCount = document.getElementById("sched-count");

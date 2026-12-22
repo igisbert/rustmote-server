@@ -124,34 +124,31 @@
     <section class="screen" id="screen-teclado" aria-label="Teclado">
       <h2>Teclas especiales</h2>
       <div class="keys">
-        <button data-k="esc">Esc</button>
         <button data-k="f5">F5</button>
         <button data-k="f11">F11</button>
-        <button data-k="wintab" aria-label="Cambiar de ventana (Vista de tareas, Win+Tab)">Apps</button>
+        <button class="armable-key" id="altf4-btn" data-k="altf4" aria-label="Cerrar ventana (Alt+F4)">Alt+F4</button>
         <button data-k="ctrlpgdn" aria-label="Pestaña siguiente (Ctrl+AvPág)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>Pestaña</button>
-        <button data-k="altf4" aria-label="Cerrar ventana (Alt+F4)">Alt+F4</button>
         <button data-k="ctrlt" aria-label="Nueva pestaña (Ctrl+T)">Ctrl+T</button>
         <button data-k="ctrlw" aria-label="Cerrar pestaña o ventana (Ctrl+W)">Ctrl+W</button>
-        <button data-k="delete" aria-label="Suprimir">Supr</button>
-        <button data-k="backspace" aria-label="Retroceso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5a2 2 0 0 0-1.344.519l-6.328 5.74a1 1 0 0 0 0 1.481l6.328 5.741A2 2 0 0 0 10 19h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z"/><path d="m12 9 6 6"/><path d="m18 9-6 6"/></svg></button>
-        <button data-k="tab">Tab</button>
-        <button data-k="space">Espacio</button>
         <button data-k="ctrlx" aria-label="Cortar (Ctrl+X)">Ctrl+X</button>
         <button data-k="ctrlc" aria-label="Copiar (Ctrl+C)">Ctrl+C</button>
         <button data-k="ctrlv" aria-label="Pegar (Ctrl+V)">Ctrl+V</button>
-        <button data-k="zoomin" aria-label="Acercar zoom (Ctrl+ =)">Más zoom</button>
         <button data-k="zoomout" aria-label="Alejar zoom (Ctrl+-)">Menos zoom</button>
         <button data-k="zoomreset" aria-label="Restablecer zoom al 100% (Ctrl+0)">Reset zoom</button>
+        <button data-k="zoomin" aria-label="Acercar zoom (Ctrl+ =)">Más zoom</button>
+        <button data-k="delete" aria-label="Suprimir">Supr</button>
+        <button data-k="tab">Tab</button>
+        <button data-k="wind" aria-label="Mostrar escritorio (Win+D)">Escritorio</button>
         <div class="arrows" role="group" aria-label="Flechas de dirección y Enter">
-          <span></span>
+          <button class="corner-btn" data-k="esc">Esc</button>
           <button data-k="up" aria-label="Cursor arriba"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg></button>
-          <span></span>
+          <button class="corner-btn" data-k="backspace" aria-label="Retroceso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5a2 2 0 0 0-1.344.519l-6.328 5.74a1 1 0 0 0 0 1.481l6.328 5.741A2 2 0 0 0 10 19h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z"/><path d="m12 9 6 6"/><path d="m18 9-6 6"/></svg></button>
           <button data-k="left" aria-label="Cursor a la izquierda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
           <button class="enter-btn" data-k="enter">Enter</button>
           <button data-k="right" aria-label="Cursor a la derecha"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
-          <span></span>
+          <button class="corner-btn" data-k="space">Espacio</button>
           <button data-k="down" aria-label="Cursor abajo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
-          <span></span>
+          <button class="corner-btn" data-k="wintab" aria-label="Cambiar de ventana (Vista de tareas, Win+Tab)">Apps</button>
         </div>
       </div>
       <h2>Escribir / dictar</h2>

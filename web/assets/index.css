@@ -507,6 +507,7 @@
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 8px;
+      margin-top: 14px;
 
       /* Las flechas, un toque de acento en el glifo (identificador del
          clúster; sin relleno, como manda la guía de diseño) */
@@ -514,6 +515,13 @@
         color: var(--accent);
         background: color-mix(in srgb, var(--accent) 20%, var(--surface-2));
         border-color: color-mix(in srgb, var(--accent) 38%, var(--line));
+      }
+
+      /* Las esquinas son teclas normales: el color es solo de las flechas */
+      .corner-btn {
+        background: var(--surface-2);
+        border-color: var(--line);
+        color: var(--strong);
       }
 
       .enter-btn {
@@ -655,6 +663,13 @@
     background: var(--surface-2);
     border-color: var(--line);
     color: var(--strong);
+  }
+
+  /* Alt+F4 armado: solo al confirmar, sin pintar el botón en reposo */
+  .armable-key.armed {
+    background: var(--danger-solid);
+    border-color: var(--danger-text);
+    color: var(--danger-text);
   }
 
   #screen-energia { justify-content: flex-end; }
