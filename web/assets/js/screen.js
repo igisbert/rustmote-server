@@ -14,9 +14,11 @@ export function syncScreenStream(forceRestart = false) {
   if (onScreen && visible) {
     if (forceRestart || !img.getAttribute("src")) {
       img.src = `/api/screen?t=${encodeURIComponent(token || "")}&w=${encodeURIComponent(scrRes.value)}&_=${Date.now()}`;
+      hideScrError();
     }
   } else if (img.getAttribute("src")) {
     img.removeAttribute("src");
+    hideScrError();
   }
 }
 
@@ -31,6 +33,28 @@ const scrImg = document.getElementById("scr-img");
 const scrZLabel = document.getElementById("scr-zlabel");
 const scrRClick = document.getElementById("scr-rclick");
 let scrScale = 1, scrX = 0, scrY = 0, scrNextRight = false;
+
+// ── Sin señal: overlay con reintento automático mientras la pestaña está activa ──
+const scrError = document.getElementById("scr-error");
+let scrRetryTimer = null;
+function showScrError() {
+  scrError.hidden = false;
+  if (!scrRetryTimer) {
+    scrRetryTimer = setInterval(() => {
+      if (document.getElementById("screen-pantalla").classList.contains("active") && document.visibilityState === "visible") {
+        syncScreenStream(true);
+      }
+    }, 3000);
+  }
+}
+function hideScrError() {
+  scrError.hidden = true;
+  clearInterval(scrRetryTimer);
+  scrRetryTimer = null;
+}
+scrImg.onerror = () => showScrError();
+scrImg.onload = () => hideScrError();
+document.getElementById("scr-retry").onclick = () => syncScreenStream(true);
 
 function baseFit() {
   const vw = scrView.clientWidth, vh = scrView.clientHeight;

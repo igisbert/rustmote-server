@@ -2,21 +2,29 @@ import { token, send, onSync } from "./connection.js";
 
 // ── Iconos ──
 function loadItems() {
-  fetch(`/api/items?t=${encodeURIComponent(token || "")}`).then(r => r.json()).then(items => {
-    const grid = document.getElementById("grid");
-    grid.innerHTML = "";
-    items.forEach((it, i) => {
-      const b = document.createElement("button");
-      const iconSpan = document.createElement("span");
-      iconSpan.className = "launcher-icon";
-      iconSpan.innerHTML = it.iconSvg || "";
-      const label = document.createElement("span");
-      label.textContent = it.name;
-      b.append(iconSpan, label);
-      b.onclick = () => send({ t: "launch", i });
-      grid.append(b);
+  const grid = document.getElementById("grid");
+  fetch(`/api/items?t=${encodeURIComponent(token || "")}`)
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(items => {
+      grid.innerHTML = "";
+      items.forEach((it, i) => {
+        const b = document.createElement("button");
+        const iconSpan = document.createElement("span");
+        iconSpan.className = "launcher-icon";
+        iconSpan.innerHTML = it.iconSvg || "";
+        const label = document.createElement("span");
+        label.textContent = it.name;
+        b.append(iconSpan, label);
+        b.onclick = () => send({ t: "launch", i });
+        grid.append(b);
+      });
+    })
+    .catch(() => {
+      const p = document.createElement("p");
+      p.className = "hint";
+      p.textContent = "Sin conexión con el PC";
+      grid.replaceChildren(p);
     });
-  });
 }
 loadItems();
 
@@ -114,22 +122,30 @@ async function runSearch(i) {
 }
 
 function loadSearches() {
-  fetch(`/api/searches?t=${encodeURIComponent(token || "")}`).then(r => r.json()).then(list => {
-    searchTargets = list;
-    searchBtns.innerHTML = "";
-    list.forEach((s, i) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      const iconSpan = document.createElement("span");
-      iconSpan.className = "launcher-icon";
-      iconSpan.innerHTML = s.iconSvg || "";
-      const label = document.createElement("span");
-      label.textContent = s.name;
-      b.append(iconSpan, label);
-      b.onclick = () => runSearch(i);
-      searchBtns.append(b);
+  fetch(`/api/searches?t=${encodeURIComponent(token || "")}`)
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(list => {
+      searchTargets = list;
+      searchBtns.innerHTML = "";
+      list.forEach((s, i) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        const iconSpan = document.createElement("span");
+        iconSpan.className = "launcher-icon";
+        iconSpan.innerHTML = s.iconSvg || "";
+        const label = document.createElement("span");
+        label.textContent = s.name;
+        b.append(iconSpan, label);
+        b.onclick = () => runSearch(i);
+        searchBtns.append(b);
+      });
+    })
+    .catch(() => {
+      const p = document.createElement("p");
+      p.className = "hint";
+      p.textContent = "Sin conexión con el PC";
+      searchBtns.replaceChildren(p);
     });
-  });
 }
 loadSearches();
 

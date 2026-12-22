@@ -4,6 +4,23 @@ import { send, token } from "./connection.js";
 document.querySelectorAll("[data-k]").forEach(b =>
   b.onclick = () => send({ t: "key", k: b.dataset.k }));
 
+// Flechas y retroceso se repiten al mantener pulsado (como un teclado):
+// envío en pointerdown, repetición a los 400 ms y cada 90 ms hasta soltar.
+document.querySelectorAll('#screen-teclado .arrows button, #screen-teclado button[data-k="backspace"]').forEach(b => {
+  b.onclick = null; // el envío va en pointerdown, sin duplicar con el click
+  let delayT, intT;
+  const fire = () => send({ t: "key", k: b.dataset.k });
+  const stop = () => { clearTimeout(delayT); clearInterval(intT); };
+  b.addEventListener("pointerdown", () => {
+    stop();
+    fire();
+    delayT = setTimeout(() => { intT = setInterval(fire, 90); }, 400);
+  });
+  b.addEventListener("contextmenu", e => e.preventDefault());
+  document.addEventListener("pointerup", stop);
+  document.addEventListener("pointercancel", stop);
+});
+
 // ── Texto (escribir o dictar con el teclado del móvil) ──
 const txt = document.getElementById("txt");
 function sendText() {
@@ -12,7 +29,7 @@ function sendText() {
   txt.value = "";
 }
 document.getElementById("send").onclick = sendText;
-txt.onkeydown = e => { if (e.key === "Enter") sendText(); };
+// En el textarea Enter inserta salto de línea: manda el botón Enviar.
 
 // ── Energía: doble toque. El primero arma (y avisa), el segundo ejecuta. ──
 function armable(btn, action, msg) {

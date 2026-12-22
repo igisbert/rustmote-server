@@ -17,13 +17,43 @@ function runSync() {
   syncHandlers.forEach(fn => fn());
 }
 
+// ── Reconexión con backoff + ping/pong anti-zombie ──
+let retryDelay = 1000, retryTimer = null;
+let pingTimer = null, pongTimer = null, flashTimer = null;
+
+function flashStatus() {
+  statusEl.classList.add("err");
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => statusEl.classList.remove("err"), 1000);
+}
+
+function stopPing() {
+  clearInterval(pingTimer);
+  clearTimeout(pongTimer);
+  pingTimer = null;
+  pongTimer = null;
+}
+
+function startPing() {
+  stopPing();
+  pingTimer = setInterval(() => {
+    if (ws?.readyState !== 1) return;
+    ws.send('{"t":"ping"}');
+    clearTimeout(pongTimer);
+    pongTimer = setTimeout(() => ws.close(), 5000);
+  }, 20000);
+}
+
 function connect() {
+  clearTimeout(retryTimer);
   statusEl.textContent = "conectando…";
   statusEl.className = "";
   ws = new WebSocket(`${proto}://${location.host}/ws?t=${token}`);
   ws.onopen = () => {
+    retryDelay = 1000;
     statusEl.textContent = "conectado";
     statusEl.className = "on";
+    startPing();
     // Al (re)conectar, refrescar items/buscadores/bluetooth: los eventos
     // emitidos mientras el móvil estaba dormido/desconectado se han perdido,
     // pero el estado del servidor es la foto completa y se vuelve a pedir.
@@ -32,18 +62,38 @@ function connect() {
   ws.onmessage = e => {
     try {
       const m = JSON.parse(e.data);
-      if (m.t === "sync") runSync();
+      if (m.t === "pong") clearTimeout(pongTimer);
+      else if (m.t === "sync") runSync();
       else if (m.t === "bluetooth") btHandlers.forEach(fn => fn(m.on));
     } catch {}
   };
-  ws.onclose = () => { statusEl.textContent = "sin conexión — reintentando"; statusEl.className = ""; setTimeout(connect, 1000); }; // reconexión automática
+  ws.onclose = () => {
+    stopPing();
+    statusEl.textContent = "sin conexión — reintentando";
+    statusEl.className = "";
+    retryTimer = setTimeout(connect, retryDelay);
+    retryDelay = Math.min(30000, retryDelay * 2);
+  };
 }
 connect();
 
 // Al volver a primer plano, refrescar también: con la pantalla apagada el
 // JS queda congelado y puede haber "sync" perdidos aunque el ws parezca vivo.
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") runSync();
+  if (document.visibilityState !== "visible") return;
+  runSync();
+  if (!ws || ws.readyState === 3) {
+    clearTimeout(retryTimer);
+    retryDelay = 1000;
+    connect();
+  }
 });
 
-export const send = o => ws.readyState === 1 && ws.send(JSON.stringify(o));
+export const send = o => {
+  if (ws.readyState === 1) {
+    ws.send(JSON.stringify(o));
+    return true;
+  }
+  flashStatus();
+  return false;
+};

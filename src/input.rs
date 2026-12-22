@@ -27,6 +27,7 @@ pub(crate) enum Msg {
     Drag {
         down: bool,
     },
+    Ping,
     Scroll {
         dy: i32,
     },
@@ -75,8 +76,17 @@ pub(crate) async fn ws(
                 incoming = s.recv() => {
                     match incoming {
                         Some(Ok(Message::Text(t))) => {
-                            if let Ok(m) = serde_json::from_str::<Msg>(&t) {
-                                handle(m, &a);
+                            match serde_json::from_str::<Msg>(&t) {
+                                Ok(Msg::Ping) => {
+                                    if s.send(Message::Text("{\"t\":\"pong\"}".into()))
+                                        .await
+                                        .is_err()
+                                    {
+                                        break;
+                                    }
+                                }
+                                Ok(m) => handle(m, &a),
+                                Err(_) => {}
                             }
                         }
                         Some(Ok(_)) => {}
@@ -125,6 +135,7 @@ fn handle(m: Msg, a: &App) {
             };
             let _ = e.button(btn, Direction::Click);
         }
+        Msg::Ping => {} // respondido en el bucle ws (pong)
         Msg::Drag { down } => {
             let dir = if down {
                 Direction::Press
@@ -331,6 +342,14 @@ mod tests {
                 Ok(Msg::Key { .. })
             ));
         }
+    }
+
+    #[test]
+    fn msg_ping_deserializes() {
+        assert!(matches!(
+            serde_json::from_str::<Msg>(r#"{"t":"ping"}"#),
+            Ok(Msg::Ping)
+        ));
     }
 
     #[test]

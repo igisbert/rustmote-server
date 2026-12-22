@@ -92,6 +92,10 @@
       </div>
       <div id="scr-view">
         <img id="scr-img" alt="Pantalla del PC" draggable="false">
+        <div id="scr-error" class="scr-error" hidden>
+          <span>Sin señal</span>
+          <button type="button" id="scr-retry">Reintentar</button>
+        </div>
       </div>
     </section>
 
@@ -149,7 +153,7 @@
       </div>
       <h2>Escribir / dictar</h2>
       <div class="row--text">
-        <input id="txt" placeholder="Escribe o dicta con el teclado…" autocomplete="off">
+        <textarea id="txt" rows="3" placeholder="Escribe o dicta con el teclado…" autocomplete="off"></textarea>
         <button id="send">Enviar</button>
       </div>
     </section>
