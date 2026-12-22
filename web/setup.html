@@ -76,7 +76,8 @@
               <label for="item-value">URL o comando</label>
               <div class="value-row">
                 <input id="item-value" name="value" type="text" placeholder="https://… o spotify.exe" value="__ITEM_VALUE__" required>
-                <button type="button" id="pick-exe">Buscar exe…</button>
+                <button type="button" id="find-prog" class="find-prog">Buscar programa</button>
+                <button type="button" id="pick-exe">Archivo…</button>
               </div>
               <p class="note">«Buscar exe…» abre el diálogo del sistema en este PC, rellena la ruta y marca «Un programa» por ti.</p>
 
@@ -132,6 +133,18 @@
         <div class="setting-row sync-row"><label for="volume-sync">Sincronizar volumen</label><button type="button" class="switch" id="volume-sync" role="switch" aria-checked="__VOLUME_SYNC_CHECKED__" aria-label="Sincronizar volumen"></button><p class="sync-why">Cada 2 segundos, el servidor comprueba el volumen del PC y lo sincroniza con el móvil. El coste es casi nulo, una lectura de milisegundos. Si lo apagas, el volumen solo se actualizará al entrar en Media o al tocar los botones de volumen.</p></div>
       </section>
     </main>
+  </div>
+
+  <div id="prog-modal" class="prog-modal" hidden>
+    <div class="prog-box" role="dialog" aria-modal="true" aria-labelledby="prog-title">
+      <div class="prog-head">
+        <h2 id="prog-title">Buscar programa</h2>
+        <button type="button" id="prog-close" aria-label="Cerrar">✕</button>
+      </div>
+      <input id="prog-search" type="search" placeholder="Escribe el nombre del programa o del exe…" autocomplete="off">
+      <div id="prog-list" class="prog-list"></div>
+      <p class="prog-foot">¿No está en la lista? <button type="button" id="prog-pick-file" class="prog-pick">Elegir archivo…</button></p>
+    </div>
   </div>
 
 <script src="/assets/js/setup.js"></script>

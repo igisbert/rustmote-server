@@ -17,6 +17,7 @@ mod constants;
 mod icons;
 mod input;
 mod presets;
+mod programs;
 mod screen;
 mod search;
 mod setup;
@@ -34,7 +35,7 @@ use input::ws;
 use screen::screen_stream;
 use setup::{
     item_delete, item_move, item_quick, item_save, pick_exe, search_delete, search_move,
-    search_quick, search_save, setup_form, setup_save, volume_sync_set,
+    search_quick, search_save, setup_apps, setup_form, setup_save, volume_sync_set,
 };
 use state::App;
 
@@ -86,6 +87,7 @@ async fn main() {
         .route("/setup/search/quick", post(search_quick))
         .route("/setup/search/move", post(search_move))
         .route("/setup/pick-exe", post(pick_exe))
+        .route("/setup/apps", get(setup_apps))
         .route("/api/items", get(items))
         .route("/api/searches", get(searches_list))
         .route("/api/search", get(search_exec))

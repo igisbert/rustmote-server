@@ -795,6 +795,20 @@ pub(crate) async fn setup_save(
     Redirect::to("/setup#conexion").into_response()
 }
 
+// Catálogo de programas instalados para el buscador de /setup (loopback).
+pub(crate) async fn setup_apps(
+    State(_a): State<Arc<App>>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+) -> impl IntoResponse {
+    if !addr.ip().is_loopback() {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    match tokio::task::spawn_blocking(crate::programs::catalog).await {
+        Ok(list) => Json(list).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
+    }
+}
+
 #[derive(Deserialize)]
 pub(crate) struct VolumeSyncForm {
     volume_sync: bool,

@@ -231,7 +231,8 @@ fn handle(m: Msg, a: &App) {
                     // Strip any surrounding quotes left over from older
                     // configs, then: real paths (with \ or /) go through
                     // ShellExecute, which handles spaces; bare command
-                    // names (spotify.exe) keep the PATH lookup via start.
+                    // names (spotify.exe) go through the resolver (App Paths,
+                    // PATH, usual folders) and fall back to start.
                     let c = c.trim();
                     let c = c
                         .strip_prefix('"')
@@ -239,6 +240,8 @@ fn handle(m: Msg, a: &App) {
                         .unwrap_or(c);
                     if c.contains('\\') || c.contains('/') {
                         let _ = open::that(c);
+                    } else if let Some(p) = crate::programs::resolve_bare(c) {
+                        let _ = open::that(&p);
                     } else {
                         let _ = Command::new("cmd").args(["/C", "start", "", c]).spawn();
                     }

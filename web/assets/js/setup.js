@@ -92,3 +92,86 @@
       setTimeout(() => { copyBtn.textContent = "Copiar enlace"; }, 1500);
     } catch {}
   });
+
+  // ── Buscador de programas instalados ──
+  const progModal = document.getElementById("prog-modal");
+  const progSearch = document.getElementById("prog-search");
+  const progList = document.getElementById("prog-list");
+  let progCatalog = null, progError = false;
+
+  const normalize = s => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const progHint = texto => {
+    const p = document.createElement("p");
+    p.className = "note";
+    p.textContent = texto;
+    return p;
+  };
+
+  function renderProgs() {
+    progList.replaceChildren();
+    if (progError) {
+      progList.append(progHint("No se pudieron cargar los programas instalados."));
+      return;
+    }
+    if (!progCatalog) {
+      progList.append(progHint("Buscando programas instalados…"));
+      return;
+    }
+    const q = normalize(progSearch.value);
+    const rows = progCatalog.filter(p => !q || normalize(`${p.name} ${p.path}`).includes(q));
+    if (!rows.length) {
+      progList.append(progHint("Sin resultados para tu búsqueda."));
+      return;
+    }
+    rows.forEach(p => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "prog-row";
+      const name = document.createElement("span");
+      name.textContent = p.name;
+      const path = document.createElement("span");
+      path.className = "prog-path";
+      path.textContent = p.path;
+      b.append(name, path);
+      b.onclick = () => {
+        document.getElementById("item-value").value = p.path;
+        document.querySelector('input[name="kind"][value="cmd"]').checked = true;
+        closeProgModal();
+      };
+      progList.append(b);
+    });
+  }
+
+  function closeProgModal() {
+    progModal.hidden = true;
+  }
+
+  document.getElementById("find-prog")?.addEventListener("click", async () => {
+    progModal.hidden = false;
+    progSearch.focus();
+    if (!progCatalog && !progError) {
+      renderProgs();
+      try {
+        const r = await fetch("/setup/apps");
+        if (!r.ok) throw new Error(r.status);
+        progCatalog = await r.json();
+      } catch {
+        progError = true;
+      }
+      renderProgs();
+    } else {
+      renderProgs();
+    }
+  });
+  progSearch?.addEventListener("input", renderProgs);
+  document.getElementById("prog-close")?.addEventListener("click", closeProgModal);
+  progModal?.addEventListener("click", e => {
+    if (e.target === progModal) closeProgModal();
+  });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && progModal && !progModal.hidden) closeProgModal();
+  });
+  document.getElementById("prog-pick-file")?.addEventListener("click", () => {
+    closeProgModal();
+    pickBtn.click();
+  });
