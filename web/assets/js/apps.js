@@ -22,7 +22,15 @@ function loadItems() {
         const b = document.createElement("button");
         const iconSpan = document.createElement("span");
         iconSpan.className = "launcher-icon";
-        iconSpan.innerHTML = it.iconSvg || "";
+        if (it.exeIcon) {
+          const img = document.createElement("img");
+          img.className = "exe-icon";
+          img.src = `/api/item-icon?i=${i}&t=${encodeURIComponent(token || "")}`;
+          img.alt = "";
+          iconSpan.append(img);
+        } else {
+          iconSpan.innerHTML = it.iconSvg || "";
+        }
         const label = document.createElement("span");
         label.textContent = it.name;
         b.append(iconSpan, label);

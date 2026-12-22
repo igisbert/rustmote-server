@@ -45,14 +45,58 @@ pub(crate) async fn items(
         .unwrap()
         .iter()
         .map(|i| {
+            let icon_key = resolve_icon_key(i, &a.custom_icons);
+            // El PNG del ejecutable solo entra si no hay icono de marca/manual:
+            // lo de la carpeta icons/ siempre manda sobre lo extraído.
+            let exe_icon = matches!(icon_key.as_str(), "generic-web" | "generic-app")
+                && i.cmd
+                    .as_deref()
+                    .is_some_and(|c| crate::programs::exe_icon_png(c).is_some());
             serde_json::json!({
                 "name": i.name,
-                "icon": resolve_icon_key(i, &a.custom_icons),
+                "icon": icon_key,
                 "iconSvg": icon_svg(i, &a.custom_icons),
+                "exeIcon": exe_icon,
             })
         })
         .collect();
     Json(v).into_response()
+}
+
+// Icono PNG extraído del ejecutable de un atajo con comando.
+// Sin icono disponible (o atajo web) responde 404 y el móvil usa el SVG.
+pub(crate) async fn item_icon(
+    State(a): State<Arc<App>>,
+    Query(q): Query<HashMap<String, String>>,
+) -> impl IntoResponse {
+    if !ok(&a, &q) {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
+    let idx = match q.get("i").and_then(|v| v.parse::<usize>().ok()) {
+        Some(i) => i,
+        None => return StatusCode::BAD_REQUEST.into_response(),
+    };
+    let cmd = a
+        .items
+        .lock()
+        .unwrap()
+        .get(idx)
+        .and_then(|it| it.cmd.clone());
+    let Some(cmd) = cmd else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    match tokio::task::spawn_blocking(move || crate::programs::exe_icon_png(&cmd)).await {
+        Ok(Some(bytes)) => (
+            [
+                (axum::http::header::CONTENT_TYPE, "image/png"),
+                (axum::http::header::CACHE_CONTROL, "no-store"),
+            ],
+            bytes.to_vec(),
+        )
+            .into_response(),
+        Ok(None) => StatusCode::NOT_FOUND.into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
+    }
 }
 
 pub(crate) async fn searches_list(

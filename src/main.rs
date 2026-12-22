@@ -25,8 +25,9 @@ mod state;
 mod web;
 
 use api::{
-    audio_set_default, audio_set_volume, audio_state, bluetooth_set, bluetooth_state, index, items,
-    power_schedule_cancel, power_schedule_get, power_schedule_set, search_exec, searches_list,
+    audio_set_default, audio_set_volume, audio_state, bluetooth_set, bluetooth_state, index,
+    item_icon, items, power_schedule_cancel, power_schedule_get, power_schedule_set, search_exec,
+    searches_list,
 };
 use config::load_config;
 use constants::EVENTS_CHANNEL_CAPACITY;
@@ -89,6 +90,7 @@ async fn main() {
         .route("/setup/pick-exe", post(pick_exe))
         .route("/setup/apps", get(setup_apps))
         .route("/api/items", get(items))
+        .route("/api/item-icon", get(item_icon))
         .route("/api/searches", get(searches_list))
         .route("/api/search", get(search_exec))
         .route("/api/screen", get(screen_stream))

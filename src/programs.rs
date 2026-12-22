@@ -8,18 +8,27 @@
 // Resolvedor al lanzar: un `cmd` sin ruta (spotify.exe) se busca en App
 // Paths, el PATH y las carpetas típicas, para que funcione sin ruta exacta.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::ffi::c_void;
 use std::os::windows::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
-use std::sync::Once;
+use std::sync::{Arc, Mutex, Once, OnceLock};
 
 use serde::Serialize;
+use windows::Win32::Graphics::Gdi::{
+    BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, DIB_RGB_COLORS, DeleteDC,
+    DeleteObject, GetDIBits, GetObjectW, RGBQUAD,
+};
+use windows::Win32::Storage::FileSystem::FILE_FLAGS_AND_ATTRIBUTES;
 use windows::Win32::System::Com::{CLSCTX_ALL, CoIncrementMTAUsage, IPersistFile, STGM_READ};
 use windows::Win32::System::Registry::{
     HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, KEY_READ, RegCloseKey, RegEnumKeyExW,
     RegOpenKeyExW, RegQueryValueExW,
 };
-use windows::Win32::UI::Shell::{IShellLinkW, SLGP_RAWPATH, ShellLink};
+use windows::Win32::UI::Shell::{
+    IShellLinkW, SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON, SHGetFileInfoW, SLGP_RAWPATH, ShellLink,
+};
+use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, GetIconInfo, HICON, ICONINFO};
 use windows::core::{Interface, PCWSTR, PWSTR};
 
 #[derive(Serialize, Clone)]
@@ -491,6 +500,174 @@ pub(crate) fn resolve_bare(name: &str) -> Option<String> {
         }
     }
     None
+}
+
+// ── Icono del ejecutable (para la parrilla del móvil) ──
+
+static ICON_CACHE: OnceLock<Mutex<HashMap<String, Arc<Vec<u8>>>>> = OnceLock::new();
+
+fn clean_cmd(cmd: &str) -> String {
+    let c = cmd.trim();
+    c.strip_prefix('"')
+        .and_then(|v| v.strip_suffix('"'))
+        .unwrap_or(c)
+        .to_string()
+}
+
+fn icon_target(c: &str) -> Option<String> {
+    if c.to_ascii_lowercase().starts_with("shell:") {
+        return None;
+    }
+    if c.contains('\\') || c.contains('/') {
+        Some(c.to_string())
+    } else {
+        resolve_bare(c)
+    }
+}
+
+pub(crate) fn exe_icon_png(cmd: &str) -> Option<Arc<Vec<u8>>> {
+    // Cachear por el comando limpio antes de resolver: si no, cada llamada
+    // repetía el escaneo de rutas del resolvedor (decenas de ms).
+    let cleaned = clean_cmd(cmd);
+    let key = cleaned.to_ascii_lowercase();
+    let cache = ICON_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Some(hit) = cache.lock().unwrap().get(&key) {
+        return Some(hit.clone());
+    }
+    let target = icon_target(&cleaned)?;
+    let png = extract_icon_png(&target)?;
+    let arc = Arc::new(png);
+    cache.lock().unwrap().insert(key, arc.clone());
+    Some(arc)
+}
+
+fn extract_icon_png(target: &str) -> Option<Vec<u8>> {
+    ensure_mta();
+    let w = wide(target);
+    let mut info = SHFILEINFOW::default();
+    let got = unsafe {
+        SHGetFileInfoW(
+            PCWSTR(w.as_ptr()),
+            FILE_FLAGS_AND_ATTRIBUTES(0),
+            Some(&mut info),
+            std::mem::size_of::<SHFILEINFOW>() as u32,
+            SHGFI_ICON | SHGFI_LARGEICON,
+        )
+    };
+    if got == 0 || info.hIcon.is_invalid() {
+        return None;
+    }
+    let png = hicon_to_png(info.hIcon);
+    let _ = unsafe { DestroyIcon(info.hIcon) };
+    png
+}
+
+#[repr(C)]
+struct MaskInfo {
+    header: BITMAPINFOHEADER,
+    colors: [RGBQUAD; 2],
+}
+
+fn hicon_to_png(hicon: HICON) -> Option<Vec<u8>> {
+    let mut iconinfo = ICONINFO::default();
+    if unsafe { GetIconInfo(hicon, &mut iconinfo) }.is_err() {
+        return None;
+    }
+    let hdc = unsafe { CreateCompatibleDC(None) };
+    let result = (|| {
+        let mut bm = BITMAP::default();
+        let obj = unsafe {
+            GetObjectW(
+                iconinfo.hbmColor.into(),
+                std::mem::size_of::<BITMAP>() as i32,
+                Some(&mut bm as *mut _ as *mut c_void),
+            )
+        };
+        if obj == 0 {
+            return None;
+        }
+        let w = bm.bmWidth;
+        let h = bm.bmHeight;
+        if w <= 0 || h <= 0 {
+            return None;
+        }
+        let mut bmi = BITMAPINFO::default();
+        bmi.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
+        bmi.bmiHeader.biWidth = w;
+        bmi.bmiHeader.biHeight = -h;
+        bmi.bmiHeader.biPlanes = 1;
+        bmi.bmiHeader.biBitCount = 32;
+        bmi.bmiHeader.biCompression = BI_RGB.0;
+        let mut pixels = vec![0u8; (w * h * 4) as usize];
+        let got = unsafe {
+            GetDIBits(
+                hdc,
+                iconinfo.hbmColor,
+                0,
+                h as u32,
+                Some(pixels.as_mut_ptr() as *mut c_void),
+                &mut bmi,
+                DIB_RGB_COLORS,
+            )
+        };
+        if got == 0 {
+            return None;
+        }
+        // Máscara AND (1 bpp): bit a 1 = transparente.
+        let mut mi = MaskInfo {
+            header: BITMAPINFOHEADER::default(),
+            colors: [RGBQUAD::default(), RGBQUAD::default()],
+        };
+        mi.header.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as u32;
+        mi.header.biWidth = w;
+        mi.header.biHeight = -h;
+        mi.header.biPlanes = 1;
+        mi.header.biBitCount = 1;
+        mi.header.biCompression = BI_RGB.0;
+        let stride = ((w + 31) / 32 * 4) as usize;
+        let mut mask = vec![0u8; stride * h as usize];
+        let got_mask = unsafe {
+            GetDIBits(
+                hdc,
+                iconinfo.hbmMask,
+                0,
+                h as u32,
+                Some(mask.as_mut_ptr() as *mut c_void),
+                &mut mi as *mut _ as *mut BITMAPINFO,
+                DIB_RGB_COLORS,
+            )
+        };
+        let mut rgba = vec![0u8; (w * h * 4) as usize];
+        for y in 0..h as usize {
+            for x in 0..w as usize {
+                let i = (y * w as usize + x) * 4;
+                rgba[i] = pixels[i + 2];
+                rgba[i + 1] = pixels[i + 1];
+                rgba[i + 2] = pixels[i];
+                let mut a = pixels[i + 3];
+                if got_mask > 0 {
+                    let bit = (mask[y * stride + x / 8] >> (7 - x % 8)) & 1;
+                    if bit == 1 {
+                        a = 0;
+                    } else if a == 0 {
+                        a = 255;
+                    }
+                }
+                rgba[i + 3] = a;
+            }
+        }
+        let img = image::RgbaImage::from_raw(w as u32, h as u32, rgba)?;
+        let mut out: Vec<u8> = Vec::new();
+        let mut cursor = std::io::Cursor::new(&mut out);
+        image::DynamicImage::ImageRgba8(img)
+            .write_to(&mut cursor, image::ImageFormat::Png)
+            .ok()?;
+        Some(out)
+    })();
+    let _ = unsafe { DeleteObject(iconinfo.hbmColor.into()) };
+    let _ = unsafe { DeleteObject(iconinfo.hbmMask.into()) };
+    let _ = unsafe { DeleteDC(hdc) };
+    result
 }
 
 #[cfg(test)]

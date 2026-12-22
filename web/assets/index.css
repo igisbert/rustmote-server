@@ -284,11 +284,12 @@
       font-size: 14px;
       line-height: 1.35;
 
-      .launcher-icon svg {
+      .launcher-icon svg, .launcher-icon .exe-icon {
         width: 27px;
         height: 27px;
         display: block;
         margin: 0 auto 6px;
+        object-fit: contain;
       }
     }
   }
