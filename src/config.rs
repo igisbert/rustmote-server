@@ -57,7 +57,7 @@ pub(crate) fn default_searches() -> Vec<SearchTarget> {
             results_in_mobile: true,
         },
         SearchTarget {
-            name: "Amazon Prime Video".into(),
+            name: "Prime Video".into(),
             icon: "amazon-prime-video".into(),
             url_template: "https://www.primevideo.com/search/ref=atv_nb_sr?phrase={q}".into(),
             results_in_mobile: false,
