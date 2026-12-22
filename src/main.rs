@@ -33,8 +33,8 @@ use icons::load_custom_icons;
 use input::ws;
 use screen::screen_stream;
 use setup::{
-    item_delete, item_quick, item_save, pick_exe, search_delete, search_quick, search_save,
-    setup_form, setup_save, volume_sync_set,
+    item_delete, item_move, item_quick, item_save, pick_exe, search_delete, search_move,
+    search_quick, search_save, setup_form, setup_save, volume_sync_set,
 };
 use state::App;
 
@@ -80,9 +80,11 @@ async fn main() {
         .route("/setup/item", post(item_save))
         .route("/setup/item/delete", post(item_delete))
         .route("/setup/item/quick", post(item_quick))
+        .route("/setup/item/move", post(item_move))
         .route("/setup/search", post(search_save))
         .route("/setup/search/delete", post(search_delete))
         .route("/setup/search/quick", post(search_quick))
+        .route("/setup/search/move", post(search_move))
         .route("/setup/pick-exe", post(pick_exe))
         .route("/api/items", get(items))
         .route("/api/searches", get(searches_list))

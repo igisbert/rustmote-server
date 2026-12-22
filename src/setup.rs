@@ -43,6 +43,9 @@ pub(crate) struct IndexForm {
 
 #[derive(Deserialize)]
 pub(crate) struct SearchForm {
+    // Vacío al añadir; índice al editar (serde default para los presets quick).
+    #[serde(default)]
+    index: String,
     name: String,
     icon: String,
     url_template: String,
@@ -106,8 +109,9 @@ fn validate_item(form: &ItemForm, custom: &[CustomIcon]) -> Result<Item, String>
 fn items_html(app: &App) -> String {
     let items = app.items.lock().unwrap().clone();
     if items.is_empty() {
-        return "<p class=\"note\">Sin accesos todavía: añade el primero aquí abajo.</p>".into();
+        return "<p class=\"note\">Sin atajos todavía: añade el primero aquí abajo.</p>".into();
     }
+    let total = items.len();
     items
         .iter()
         .enumerate()
@@ -117,9 +121,16 @@ fn items_html(app: &App) -> String {
                 (_, Some(c)) => ("Programa", c.as_str()),
                 _ => ("—", ""),
             };
+            let up_dis = if i == 0 { " disabled" } else { "" };
+            let down_dis = if i + 1 >= total { " disabled" } else { "" };
             format!(
                 "<div class=\"item-row\"><div><strong>{} {}</strong><span class=\"meta\">{kind}: {}</span></div>\
                  <div class=\"item-actions\"><a href=\"/setup?edit={i}#acceso-form\">Editar</a>\
+                 <form method=\"post\" action=\"/setup/item/move\" class=\"move-form\">\
+                 <input type=\"hidden\" name=\"index\" value=\"{i}\">\
+                 <button type=\"submit\" name=\"dir\" value=\"up\" aria-label=\"Subir\" title=\"Subir\"{up_dis}><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m18 15-6-6-6 6\"/></svg></button>\
+                 <button type=\"submit\" name=\"dir\" value=\"down\" aria-label=\"Bajar\" title=\"Bajar\"{down_dis}><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m6 9 6 6 6-6\"/></svg></button>\
+                 </form>\
                  <form method=\"post\" action=\"/setup/item/delete\" class=\"delete-form\">\
                  <input type=\"hidden\" name=\"index\" value=\"{i}\">\
                  <button type=\"submit\" class=\"delete\">Borrar</button>\
@@ -216,6 +227,7 @@ fn searches_html(app: &App) -> String {
     if searches.is_empty() {
         return "<p class=\"note\">Sin buscadores todavía: añade uno abajo.</p>".into();
     }
+    let total = searches.len();
     searches
         .iter()
         .enumerate()
@@ -226,9 +238,16 @@ fn searches_html(app: &App) -> String {
                 "Abre búsqueda en el PC"
             };
             let icon = icon_svg(&search_icon_item(s), &app.custom_icons);
+            let up_dis = if i == 0 { " disabled" } else { "" };
+            let down_dis = if i + 1 >= total { " disabled" } else { "" };
             format!(
                 "<div class=\"item-row\"><div><strong>{} {}</strong><span class=\"meta\">{mode}: {}</span></div>\
-                 <div class=\"item-actions\">\
+                 <div class=\"item-actions\"><a href=\"/setup?editsearch={i}#buscador-form\">Editar</a>\
+                 <form method=\"post\" action=\"/setup/search/move\" class=\"move-form\">\
+                 <input type=\"hidden\" name=\"index\" value=\"{i}\">\
+                 <button type=\"submit\" name=\"dir\" value=\"up\" aria-label=\"Subir\" title=\"Subir\"{up_dis}><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m18 15-6-6-6 6\"/></svg></button>\
+                 <button type=\"submit\" name=\"dir\" value=\"down\" aria-label=\"Bajar\" title=\"Bajar\"{down_dis}><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m6 9 6 6 6-6\"/></svg></button>\
+                 </form>\
                  <form method=\"post\" action=\"/setup/search/delete\" class=\"delete-form\">\
                  <input type=\"hidden\" name=\"index\" value=\"{i}\">\
                  <button type=\"submit\" class=\"delete\">Borrar</button>\
@@ -357,7 +376,7 @@ pub(crate) async fn setup_form(
             html_escape(it.url.as_deref().or(it.cmd.as_deref()).unwrap_or("")),
             if it.url.is_some() { "checked" } else { "" },
             if it.cmd.is_some() { "checked" } else { "" },
-            "Editar acceso".to_string(),
+            "Editar atajo".to_string(),
             "Guardar cambios".to_string(),
             "<a class=\"cancel\" href=\"/setup#accesos\">Cancelar edición</a>".to_string(),
         ),
@@ -368,8 +387,46 @@ pub(crate) async fn setup_form(
             String::new(),
             "",
             "",
-            "Añadir acceso".to_string(),
-            "Añadir acceso".to_string(),
+            "Añadir atajo".to_string(),
+            "Añadir atajo".to_string(),
+            String::new(),
+        ),
+    };
+    let editing_search = q
+        .get("editsearch")
+        .and_then(|s| s.parse::<usize>().ok())
+        .and_then(|i| a.searches.lock().unwrap().get(i).cloned().map(|s| (i, s)));
+    let (
+        search_edit_index,
+        search_name,
+        search_icon_options,
+        search_url,
+        search_results,
+        search_form_title,
+        search_submit,
+        cancel_search_edit,
+    ) = match &editing_search {
+        Some((i, s)) => (
+            i.to_string(),
+            html_escape(&s.name),
+            icon_options_html(
+                &selected_icon_value(&search_icon_item(s), &a.custom_icons),
+                &a.custom_icons,
+            ),
+            html_escape(&s.url_template),
+            if s.results_in_mobile { "true" } else { "false" },
+            "Editar buscador".to_string(),
+            "Guardar cambios".to_string(),
+            "<a class=\"cancel\" href=\"/setup#buscadores\">Cancelar edición</a>".to_string(),
+        ),
+        None => (
+            String::new(),
+            String::new(),
+            icon_options_html("", &a.custom_icons),
+            String::new(),
+            "false",
+            "Añadir buscador".to_string(),
+            "Añadir buscador".to_string(),
             String::new(),
         ),
     };
@@ -399,6 +456,14 @@ pub(crate) async fn setup_form(
         .replace("__ITEM_VALUE__", &item_value)
         .replace("__ITEMS__", &items_html(&a))
         .replace("__PRESETS__", &presets_html(&a))
+        .replace("__SEARCH_EDIT_INDEX__", &search_edit_index)
+        .replace("__SEARCH_NAME__", &search_name)
+        .replace("__SEARCH_ICON_OPTIONS__", &search_icon_options)
+        .replace("__SEARCH_URL__", &search_url)
+        .replace("__SEARCH_RESULTS_IN_MOBILE__", &search_results)
+        .replace("__SEARCH_FORM_TITLE__", &search_form_title)
+        .replace("__SEARCH_SUBMIT__", &search_submit)
+        .replace("__CANCEL_SEARCH_EDIT__", &cancel_search_edit)
         .replace("__SEARCHES__", &searches_html(&a))
         .replace("__SEARCH_PRESETS__", &search_presets_html(&a));
     Html(html).into_response()
@@ -473,7 +538,7 @@ pub(crate) async fn item_save(
     } else {
         match raw_index.parse::<usize>() {
             Ok(i) if i < items.len() => items[i] = item,
-            _ => return bad_request("Ese acceso ya no existe."),
+            _ => return bad_request("Ese atajo ya no existe."),
         }
     }
     drop(items);
@@ -490,7 +555,7 @@ pub(crate) async fn item_delete(
     }
     let mut items = a.items.lock().unwrap();
     if form.index >= items.len() {
-        return bad_request("Ese acceso ya no existe.");
+        return bad_request("Ese atajo ya no existe.");
     }
     let backup = items.clone();
     items.remove(form.index);
@@ -554,7 +619,67 @@ pub(crate) async fn search_save(
     };
     let mut searches = a.searches.lock().unwrap();
     let backup = searches.clone();
-    searches.push(target);
+    let raw_index = form.index.trim();
+    if raw_index.is_empty() {
+        searches.push(target);
+    } else {
+        match raw_index.parse::<usize>() {
+            Ok(i) if i < searches.len() => searches[i] = target,
+            _ => return bad_request("Ese buscador ya no existe."),
+        }
+    }
+    drop(searches);
+    persist_searches_or_500(&a, backup)
+}
+
+#[derive(Deserialize)]
+pub(crate) struct MoveForm {
+    index: usize,
+    dir: String,
+}
+
+pub(crate) async fn item_move(
+    State(a): State<Arc<App>>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    Form(form): Form<MoveForm>,
+) -> impl IntoResponse {
+    if !addr.ip().is_loopback() {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let mut items = a.items.lock().unwrap();
+    if form.index >= items.len() {
+        return bad_request("Ese atajo ya no existe.");
+    }
+    let backup = items.clone();
+    match form.dir.as_str() {
+        "up" if form.index > 0 => items.swap(form.index, form.index - 1),
+        "down" if form.index + 1 < items.len() => items.swap(form.index, form.index + 1),
+        "up" | "down" => {}
+        _ => return bad_request("Movimiento no válido."),
+    }
+    drop(items);
+    persist_or_500(&a, backup)
+}
+
+pub(crate) async fn search_move(
+    State(a): State<Arc<App>>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    Form(form): Form<MoveForm>,
+) -> impl IntoResponse {
+    if !addr.ip().is_loopback() {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let mut searches = a.searches.lock().unwrap();
+    if form.index >= searches.len() {
+        return bad_request("Ese buscador ya no existe.");
+    }
+    let backup = searches.clone();
+    match form.dir.as_str() {
+        "up" if form.index > 0 => searches.swap(form.index, form.index - 1),
+        "down" if form.index + 1 < searches.len() => searches.swap(form.index, form.index + 1),
+        "up" | "down" => {}
+        _ => return bad_request("Movimiento no válido."),
+    }
     drop(searches);
     persist_searches_or_500(&a, backup)
 }
@@ -711,6 +836,7 @@ mod tests {
 
     fn search_form(url_template: &str) -> SearchForm {
         SearchForm {
+            index: String::new(),
             name: "Test".into(),
             icon: String::new(),
             url_template: url_template.into(),

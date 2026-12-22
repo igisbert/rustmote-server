@@ -236,6 +236,12 @@
 
   .item-actions .confirm-no { color: var(--muted); }
 
+  .move-form { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+
+  .item-actions .move-form button svg { width: 16px; height: 16px; margin: 0; vertical-align: -3px; }
+
+  .item-actions button:disabled { opacity: .45; cursor: default; }
+
   .value-row {
     display: flex;
     gap: 8px;

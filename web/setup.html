@@ -47,7 +47,7 @@
 
       <section id="accesos" class="tab-panel" role="tabpanel" aria-labelledby="tabbtn-accesos">
         <h2>Atajos del móvil</h2>
-        <p>Lo que configures aquí aparece como botón en la pestaña Accesos del móvil, al momento y sin reiniciar.</p>
+        <p>Lo que configures aquí aparece como botón en la pestaña Atajos del móvil, al momento y sin reiniciar.</p>
 
         <div class="apps-grid">
           <div>
@@ -102,19 +102,23 @@
           </div>
 
           <div>
-            <h3>Añadir buscador</h3>
+            <h3 id="buscador-form">__SEARCH_FORM_TITLE__</h3>
             <form method="post" action="/setup/search">
+              <input type="hidden" name="index" value="__SEARCH_EDIT_INDEX__">
+              <input type="hidden" name="results_in_mobile" value="__SEARCH_RESULTS_IN_MOBILE__">
+
               <label for="search-name">Nombre</label>
-              <input id="search-name" name="name" type="text" placeholder="Ej.: Prime Video" required>
+              <input id="search-name" name="name" type="text" placeholder="Ej.: Prime Video" value="__SEARCH_NAME__" required>
 
               <label for="search-icon">Icono</label>
-              <select id="search-icon" name="icon">__ICON_OPTIONS__</select>
+              <select id="search-icon" name="icon">__SEARCH_ICON_OPTIONS__</select>
 
               <label for="search-url">URL de búsqueda (usa <code>{q}</code> donde va el texto)</label>
-              <input id="search-url" name="url_template" type="text" placeholder="https://www.ejemplo.com/search?q={q}" required>
+              <input id="search-url" name="url_template" type="text" placeholder="https://www.ejemplo.com/search?q={q}" value="__SEARCH_URL__" required>
 
-              <button type="submit">Añadir buscador</button>
+              <button type="submit">__SEARCH_SUBMIT__</button>
             </form>
+            __CANCEL_SEARCH_EDIT__
 
             <h3>Plataformas en un clic</h3>
             <p class="note">Añade solo las que uses (YouTube, Prime Video, Netflix, Disney+, Max…).</p>
