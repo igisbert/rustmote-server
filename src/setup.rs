@@ -23,8 +23,6 @@ use crate::state::{App, token_is_set};
 pub(crate) struct SetupForm {
     token: String,
     port: u16,
-    // Checkbox HTML: Some("on") si está marcado, ausente si no.
-    volume_sync: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -370,9 +368,9 @@ pub(crate) async fn setup_form(
         .replace(
             "__VOLUME_SYNC_CHECKED__",
             if a.volume_sync.load(Ordering::Relaxed) {
-                "checked"
+                "true"
             } else {
-                ""
+                "false"
             },
         )
         .replace("__FORM_TITLE__", &form_title)
@@ -631,11 +629,10 @@ pub(crate) async fn setup_save(
             .into_response();
     };
 
-    let volume_sync = form.volume_sync.is_some();
     let saved = Config {
         token: token.clone(),
         port: form.port,
-        volume_sync,
+        volume_sync: a.volume_sync.load(Ordering::Relaxed),
         items: a.items.lock().unwrap().clone(),
         searches: a.searches.lock().unwrap().clone(),
     };
@@ -652,11 +649,35 @@ pub(crate) async fn setup_save(
     }
     *a.token.lock().unwrap() = token.clone();
     *a.port.lock().unwrap() = form.port;
-    a.volume_sync.store(volume_sync, Ordering::Relaxed);
 
     // Como el resto de guardados de /setup: volver a la página, donde el
     // QR y el aviso de reinicio por puerto ya están a la vista.
     Redirect::to("/setup#conexion").into_response()
+}
+
+#[derive(Deserialize)]
+pub(crate) struct VolumeSyncForm {
+    volume_sync: bool,
+}
+
+// Interruptor standalone de sincronización de volumen: aplica al instante
+// y se guarda en config.toml sin pasar por el formulario de conexión.
+pub(crate) async fn volume_sync_set(
+    State(a): State<Arc<App>>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    Form(form): Form<VolumeSyncForm>,
+) -> impl IntoResponse {
+    if !addr.ip().is_loopback() {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let previous = a.volume_sync.swap(form.volume_sync, Ordering::Relaxed);
+    match persist_config(&a) {
+        Ok(()) => StatusCode::OK.into_response(),
+        Err(_) => {
+            a.volume_sync.store(previous, Ordering::Relaxed);
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
+        }
+    }
 }
 
 #[cfg(test)]

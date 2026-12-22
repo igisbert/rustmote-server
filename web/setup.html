@@ -11,7 +11,6 @@
 <body>
   <header class="topbar">
     <h1>MANDO · ESTE PC</h1>
-    <p class="topnote">Esta página solo se puede abrir desde este ordenador. Todo lo que guardes aquí se guarda en <code>config.toml</code> (fuera de git).</p>
   </header>
 
   <div class="layout">
@@ -27,8 +26,6 @@
         <label for="port">Puerto</label>
         <input id="port" name="port" type="number" min="1024" max="65535" value="__PORT__" required>
 
-        <label class="kind"><input id="volume-sync" name="volume_sync" type="checkbox" __VOLUME_SYNC_CHECKED__> Sincronizar volumen</label>
-
         <button type="submit">Guardar conexión</button>
       </form>
 
@@ -39,7 +36,13 @@
 
     <!-- Derecha: accesos del móvil, a lo grande -->
     <main aria-label="Atajos">
-      <section id="accesos">
+      <nav class="tabs" role="tablist" aria-label="Secciones de configuración">
+        <button type="button" class="tab-btn active" id="tabbtn-accesos" role="tab" aria-selected="true" aria-controls="accesos" data-tab="accesos">Atajos</button>
+        <button type="button" class="tab-btn" id="tabbtn-buscadores" role="tab" aria-selected="false" aria-controls="buscadores" data-tab="buscadores">Buscadores</button>
+        <button type="button" class="tab-btn" id="tabbtn-sincronia" role="tab" aria-selected="false" aria-controls="sincronia" data-tab="sincronia">Sincronización</button>
+      </nav>
+
+      <section id="accesos" class="tab-panel" role="tabpanel" aria-labelledby="tabbtn-accesos">
         <h2>Atajos del móvil</h2>
         <p>Lo que configures aquí aparece como botón en la pestaña Accesos del móvil, al momento y sin reiniciar.</p>
 
@@ -85,7 +88,7 @@
         </div>
       </section>
 
-      <section id="buscadores" style="margin-top: 28px; padding-top: 22px; border-top: 1px solid var(--line);">
+      <section id="buscadores" class="tab-panel" role="tabpanel" aria-labelledby="tabbtn-buscadores" hidden>
         <h2>Buscador rápido del móvil</h2>
         <p>Elige en qué plataformas quieres buscar desde el móvil. Al pulsar una en el teléfono, busca al instante sin confirmaciones extra. En YouTube además te enseña los vídeos en el propio móvil.</p>
 
@@ -115,6 +118,11 @@
             <div class="presets">__SEARCH_PRESETS__</div>
           </div>
         </div>
+      </section>
+
+      <section id="sincronia" class="tab-panel" role="tabpanel" aria-labelledby="tabbtn-sincronia" hidden>
+        <h2>Sincronización</h2>
+        <div class="setting-row sync-row"><label for="volume-sync">Sincronizar volumen</label><button type="button" class="switch" id="volume-sync" role="switch" aria-checked="__VOLUME_SYNC_CHECKED__" aria-label="Sincronizar volumen"></button><p class="sync-why">Cada 2 segundos, el servidor comprueba el volumen del PC y lo sincroniza con el móvil. El coste es casi nulo, una lectura de milisegundos. Si lo apagas, el volumen solo se actualizará al entrar en Media o al tocar los botones de volumen.</p></div>
       </section>
     </main>
   </div>

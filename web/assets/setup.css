@@ -24,7 +24,6 @@
     background: var(--surface);
 
     h1 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -.02em; color: var(--strong); }
-    .topnote { margin: 0; color: var(--muted); font-size: 13px; }
   }
 
   .layout {
@@ -133,7 +132,7 @@
   /* ── Accesos (panel derecho) ── */
   .apps-grid {
     display: grid;
-    grid-template-columns: minmax(340px, 1fr) minmax(360px, 1fr);
+    grid-template-columns: minmax(240px, 3fr) minmax(0, 7fr);
     gap: 36px;
     align-items: start;
   }
@@ -280,6 +279,102 @@
   }
 
   a.cancel { color: var(--muted); display: inline-block; margin-top: 10px; text-underline-offset: 3px; }
+
+  /* ── Pestañas del panel derecho ── */
+  .tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 22px;
+
+    .tab-btn {
+      width: auto;
+      margin-top: 0;
+      padding: 10px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      background: var(--surface-2);
+
+      &[aria-selected="true"] {
+        border-color: var(--accent);
+        color: var(--accent);
+        background: var(--accent-dim);
+      }
+    }
+  }
+
+  .tab-panel[hidden] { display: none; }
+
+  /* Fila de ajuste con switch (misma pieza que en la app) */
+  .setting-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 13px 0;
+    border-bottom: 1px solid var(--line);
+    font-size: 15px;
+    color: var(--text);
+
+    label {
+      display: block;
+      margin: 0;
+      font-size: 15px;
+      font-weight: 400;
+      letter-spacing: 0;
+      text-transform: none;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    &:has(.switch:disabled) label { opacity: .45; }
+  }
+
+  /* Fila de sincronización: etiqueta y switch juntos, explicación a la derecha */
+  .sync-row {
+    justify-content: flex-start;
+
+    .sync-why {
+      flex: 1;
+      margin: 0;
+      padding-left: 16px;
+      border-left: 1px solid var(--line);
+      font-size: 13px;
+    }
+  }
+
+  .switch {
+    position: relative;
+    flex: 0 0 auto;
+    width: 48px;
+    height: 28px;
+    min-height: 28px;
+    margin-top: 0;
+    padding: 0;
+    border-radius: var(--radius-lg);
+    background: var(--surface-3);
+    border: 1px solid var(--line);
+
+    &::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--muted);
+      transition: transform .18s ease, background .18s ease;
+    }
+
+    &[aria-checked="true"] {
+      background: var(--accent-dim);
+      border-color: var(--accent);
+
+      &::after { transform: translateX(20px); background: var(--accent); }
+    }
+
+    &:disabled { opacity: .45; }
+  }
 
   @media (max-width: 1150px) {
     .apps-grid { grid-template-columns: 1fr; }

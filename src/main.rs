@@ -34,7 +34,7 @@ use input::ws;
 use screen::screen_stream;
 use setup::{
     item_delete, item_quick, item_save, pick_exe, search_delete, search_quick, search_save,
-    setup_form, setup_save,
+    setup_form, setup_save, volume_sync_set,
 };
 use state::App;
 
@@ -76,6 +76,7 @@ async fn main() {
     let router = Router::new()
         .route("/", get(index))
         .route("/setup", get(setup_form).post(setup_save))
+        .route("/setup/volume-sync", post(volume_sync_set))
         .route("/setup/item", post(item_save))
         .route("/setup/item/delete", post(item_delete))
         .route("/setup/item/quick", post(item_quick))

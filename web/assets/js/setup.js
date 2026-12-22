@@ -33,7 +33,39 @@
     pickBtn.textContent = original;
   };
 
-  // El checkbox de sincronización guarda al cambiar: desmarcar sin enviar
-  // el formulario se perdía al refrescar y parecía que no hacía nada.
+  // Sincronización: switch standalone, aplica al instante sin guardar.
   const volSync = document.getElementById("volume-sync");
-  volSync?.addEventListener("change", () => volSync.form.requestSubmit());
+  volSync?.addEventListener("click", async () => {
+    const on = volSync.getAttribute("aria-checked") !== "true";
+    volSync.disabled = true;
+    try {
+      const r = await fetch("/setup/volume-sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ volume_sync: String(on) }),
+      });
+      if (!r.ok) throw new Error(r.status);
+      volSync.setAttribute("aria-checked", String(on));
+    } catch {}
+    volSync.disabled = false;
+  });
+
+  // ── Pestañas del panel derecho (el hash inicial manda: los redirects
+  // de accesos/buscadores ya apuntan a su sección) ──
+  const tabBtns = document.querySelectorAll("[data-tab]");
+  function activateTab(name) {
+    tabBtns.forEach(b => {
+      const on = b.dataset.tab === name;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-selected", String(on));
+      document.getElementById(b.dataset.tab)?.toggleAttribute("hidden", !on);
+    });
+  }
+  tabBtns.forEach(b => b.addEventListener("click", () => {
+    activateTab(b.dataset.tab);
+    history.replaceState(null, "", "#" + b.dataset.tab);
+  }));
+  const initialTab = ["accesos", "buscadores", "sincronia"].includes(location.hash.slice(1))
+    ? location.hash.slice(1)
+    : "accesos";
+  activateTab(initialTab);
