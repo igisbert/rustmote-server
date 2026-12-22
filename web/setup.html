@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="/assets/tokens.css">
   <link rel="stylesheet" href="/assets/base.css">
   <link rel="stylesheet" href="/assets/setup.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239281f7' stroke-width='2'%3E%3Crect x='5' y='2' width='14' height='20' rx='7'/%3E%3Cpath d='M12 6v4' stroke-linecap='round'/%3E%3C/svg%3E">
 </head>
 <body>
   <header class="topbar">
@@ -22,6 +23,7 @@
       <form method="post" action="/setup">
         <label for="token">Token (mín. 4 caracteres)</label>
         <input id="token" name="token" type="text" placeholder="Ej.: 1234 para probar" autocomplete="off" __REQUIRED__>
+        <button type="button" class="gen-token" id="gen-token">Generar token aleatorio</button>
 
         <label for="port">Puerto</label>
         <input id="port" name="port" type="number" min="1024" max="65535" value="__PORT__" required>
@@ -29,9 +31,10 @@
         <button type="submit">Guardar conexión</button>
       </form>
 
+      __SERVER_INFO__
+
       __QR__
 
-      <p class="note">Para el uso diario usa un token largo y aleatorio. `1234` solo para probar en tu red local.</p>
     </aside>
 
     <!-- Derecha: accesos del móvil, a lo grande -->

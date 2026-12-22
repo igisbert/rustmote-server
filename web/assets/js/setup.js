@@ -69,3 +69,26 @@
     ? location.hash.slice(1)
     : "accesos";
   activateTab(initialTab);
+
+  // Token aleatorio: rellena el campo sin teclear nada.
+  document.getElementById("gen-token")?.addEventListener("click", () => {
+    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789_-";
+    const bytes = new Uint8Array(24);
+    crypto.getRandomValues(bytes);
+    const input = document.getElementById("token");
+    input.value = [...bytes].map(b => alphabet[b % alphabet.length]).join("");
+    input.focus();
+    input.select();
+  });
+
+  // Copiar la URL del QR al portapapeles (setup se sirve en loopback: contexto seguro).
+  const copyBtn = document.getElementById("copy-url");
+  copyBtn?.addEventListener("click", async () => {
+    const link = document.querySelector(".qr a");
+    if (!link) return;
+    try {
+      await navigator.clipboard.writeText(link.href);
+      copyBtn.textContent = "¡Copiado!";
+      setTimeout(() => { copyBtn.textContent = "Copiar enlace"; }, 1500);
+    } catch {}
+  });

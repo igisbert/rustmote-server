@@ -129,6 +129,24 @@
     a { color: var(--accent); word-break: break-all; text-underline-offset: 3px; }
   }
 
+  .gen-token, .copy-url {
+    width: auto;
+    margin-top: 8px;
+    padding: 8px 12px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .server-info {
+    margin-top: 22px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line);
+
+    p { margin: 0 0 8px; font-size: 13px; }
+    span { color: var(--muted); }
+    code { color: var(--text); word-break: break-all; }
+  }
+
   /* ── Accesos (panel derecho) ── */
   .apps-grid {
     display: grid;

@@ -300,7 +300,21 @@ fn qr_section(app: &App) -> String {
         .build();
     format!(
         "<section class=\"qr\"><h2>QR para el móvil</h2><pre>{art}</pre>\
-         <p>En el móvil, en la misma Wi-Fi, abre:<br><a href=\"{url}\">{url}</a></p></section>"
+         <p>En el móvil, en la misma Wi-Fi, abre:<br><a href=\"{url}\">{url}</a></p>\
+         <button type=\"button\" class=\"copy-url\" id=\"copy-url\">Copiar enlace</button></section>"
+    )
+}
+
+fn server_info_section(app: &App) -> String {
+    format!(
+        "<div class=\"server-info\">\
+         <p><span>Config:</span> <code>{}</code></p>\
+         <p><span>Puerto en escucha:</span> {}</p>\
+         <p><span>Iconos cargados:</span> {}</p>\
+         </div>",
+        html_escape(&app.config_path.display().to_string()),
+        app.bound_port,
+        app.custom_icons.len(),
     )
 }
 
@@ -363,6 +377,7 @@ pub(crate) async fn setup_form(
     let html = include_str!("../web/setup.html")
         .replace("__STATE__", state)
         .replace("__REQUIRED__", required)
+        .replace("__SERVER_INFO__", &server_info_section(&a))
         .replace("__QR__", &qr_section(&a))
         .replace("__PORT__", &a.port.lock().unwrap().to_string())
         .replace(
