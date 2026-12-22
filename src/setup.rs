@@ -1,4 +1,8 @@
-use std::{collections::HashMap, net::SocketAddr, sync::Arc};
+use std::{
+    collections::HashMap,
+    net::SocketAddr,
+    sync::{Arc, atomic::Ordering},
+};
 
 use axum::{
     Json,
@@ -19,6 +23,8 @@ use crate::state::{App, token_is_set};
 pub(crate) struct SetupForm {
     token: String,
     port: u16,
+    // Checkbox HTML: Some("on") si está marcado, ausente si no.
+    volume_sync: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -361,6 +367,14 @@ pub(crate) async fn setup_form(
         .replace("__REQUIRED__", required)
         .replace("__QR__", &qr_section(&a))
         .replace("__PORT__", &a.port.lock().unwrap().to_string())
+        .replace(
+            "__VOLUME_SYNC_CHECKED__",
+            if a.volume_sync.load(Ordering::Relaxed) {
+                "checked"
+            } else {
+                ""
+            },
+        )
         .replace("__FORM_TITLE__", &form_title)
         .replace("__FORM_SUBMIT__", &form_submit)
         .replace("__CANCEL_EDIT__", &cancel_edit)
@@ -617,9 +631,11 @@ pub(crate) async fn setup_save(
             .into_response();
     };
 
+    let volume_sync = form.volume_sync.is_some();
     let saved = Config {
         token: token.clone(),
         port: form.port,
+        volume_sync,
         items: a.items.lock().unwrap().clone(),
         searches: a.searches.lock().unwrap().clone(),
     };
@@ -636,6 +652,7 @@ pub(crate) async fn setup_save(
     }
     *a.token.lock().unwrap() = token.clone();
     *a.port.lock().unwrap() = form.port;
+    a.volume_sync.store(volume_sync, Ordering::Relaxed);
 
     let restart = if form.port != a.bound_port {
         "El puerto cambió: reinicia el programa para usar el puerto nuevo; al volver a abrir esta página verás el QR actualizado."
@@ -644,7 +661,7 @@ pub(crate) async fn setup_save(
     };
     let qr = qr_section(&a);
     Html(format!(
-        "<!doctype html><html lang=\"es\"><meta charset=\"utf-8\"><title>Mando — guardado</title>\
+        "<!doctype html><html lang=\"es\"><meta charset=\"utf-8\"><title>Mando, guardado</title>\
          <style>body{{font-family:system-ui;background:#000000;color:#f0f0f0;display:grid;place-items:center;min-height:100dvh;margin:0;padding:20px}}\
          .qr{{text-align:center}} .qr pre{{display:inline-block;background:#f0f0f0;color:#000000;padding:18px;border-radius:16px;\
          font-family:ui-monospace,Consolas,monospace;font-size:10px;line-height:1;overflow-x:auto}} a{{color:#9281f7;text-underline-offset:3px}}</style>\

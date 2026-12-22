@@ -4,8 +4,14 @@
 // Las funciones públicas deben llamarse desde spawn_blocking (apartamento COM).
 
 use std::ffi::c_void;
+use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
+use std::time::Duration;
 
 use serde::Serialize;
+use tokio::sync::broadcast;
 use wasapi::{Device, DeviceEnumerator, Direction};
 use windows::Win32::Media::Audio::Endpoints::IAudioEndpointVolume;
 use windows::Win32::System::Com::CLSCTX_ALL;
@@ -82,6 +88,39 @@ pub(crate) fn set_volume(level: f32) -> Result<(), String> {
     };
     unsafe { vol.SetMasterVolumeLevelScalar(level.clamp(0.0, 1.0), std::ptr::null()) }
         .map_err(|e| e.to_string())
+}
+
+// ── Vigía de volumen: polling cada 2 s, evento solo si cambia ──
+// Hilo dedicado que mantiene su apartamento MTA durante toda la vida del
+// proceso. Si volume_sync está apagado, no lee nada y no emite eventos.
+pub(crate) fn watch_volume(events: broadcast::Sender<&'static str>, enabled: Arc<AtomicBool>) {
+    std::thread::spawn(move || {
+        let _ = wasapi::initialize_mta();
+        let Ok(enumerator) = DeviceEnumerator::new() else {
+            return;
+        };
+        let mut last: Option<(i32, bool)> = None;
+        loop {
+            std::thread::sleep(Duration::from_secs(2));
+            if !enabled.load(Ordering::Relaxed) {
+                last = None;
+                continue;
+            }
+            let current = enumerator
+                .get_default_device(Direction::Render)
+                .ok()
+                .and_then(|d| endpoint_volume(&d))
+                .map(|(level, muted)| ((level * 100.0).round() as i32, muted));
+            if let Some(cur) = current {
+                if last.is_some_and(|prev| prev != cur) {
+                    let _ = events.send("volume");
+                }
+                last = Some(cur);
+            } else {
+                last = None;
+            }
+        }
+    });
 }
 
 // ── Fijar el predeterminado vía IPolicyConfig (slot 13) ──

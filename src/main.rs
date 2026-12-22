@@ -59,11 +59,13 @@ async fn main() {
         enigo: Mutex::new(Enigo::new(&Settings::default()).unwrap()),
         drag_held: Mutex::new(false),
         shutdown_at: Mutex::new(None),
+        volume_sync: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(cfg.volume_sync)),
         http: reqwest::Client::new(),
         events,
     });
 
     bluetooth::watch(app.events.clone());
+    audio::watch_volume(app.events.clone(), app.volume_sync.clone());
 
     // Local setup page: only reachable from this PC (loopback), where the
     // owner picks the token and scans the QR shown on that same page.

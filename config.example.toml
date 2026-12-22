@@ -2,6 +2,9 @@
 # config.toml is git-ignored so your real token is never committed.
 token = "pon-aqui-un-token-largo-y-aleatorio"
 port = 48173
+# volume_sync: el servidor vigila el volumen del PC cada 2 s y el móvil se
+# actualiza solo si cambia. Apagable desde /setup (consume casi nada).
+volume_sync = true
 
 # icon: brand key (youtube, netflix, spotify, twitch, google, discord,
 # steam, vlc, max, chatgpt), generic-web / generic-app, or "" to let the

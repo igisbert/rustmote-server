@@ -98,6 +98,7 @@ pub(crate) async fn ws(
                         Ok("sync") => Some("{\"t\":\"sync\"}"),
                         Ok("bt_on") => Some("{\"t\":\"bluetooth\",\"on\":true}"),
                         Ok("bt_off") => Some("{\"t\":\"bluetooth\",\"on\":false}"),
+                        Ok("volume") => Some("{\"t\":\"volume\"}"),
                         _ => None,
                     };
                     if let Some(m) = msg {
@@ -275,6 +276,7 @@ fn handle(m: Msg, a: &App) {
         Msg::Power { a: act } => {
             let _ = match act.as_str() {
                 "shutdown" => Command::new("shutdown").args(["/s", "/t", "0"]).spawn(),
+                "restart" => Command::new("shutdown").args(["/r", "/t", "0"]).spawn(),
                 "sleep" => Command::new("rundll32")
                     .args(["powrprof.dll,SetSuspendState", "0,1,0"])
                     .spawn(),

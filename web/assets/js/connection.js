@@ -4,6 +4,7 @@ const statusEl = document.getElementById("status");
 let ws;
 const syncHandlers = [];
 const btHandlers = [];
+const volHandlers = [];
 
 export function onSync(fn) {
   syncHandlers.push(fn);
@@ -11,6 +12,10 @@ export function onSync(fn) {
 
 export function onBluetooth(fn) {
   btHandlers.push(fn);
+}
+
+export function onVolume(fn) {
+  volHandlers.push(fn);
 }
 
 function runSync() {
@@ -65,6 +70,7 @@ function connect() {
       if (m.t === "pong") clearTimeout(pongTimer);
       else if (m.t === "sync") runSync();
       else if (m.t === "bluetooth") btHandlers.forEach(fn => fn(m.on));
+      else if (m.t === "volume") volHandlers.forEach(fn => fn());
     } catch {}
   };
   ws.onclose = () => {

@@ -54,6 +54,7 @@ function armable(btn, action, msg) {
   };
 }
 armable(document.getElementById("off"), "apagar", { t: "power", a: "shutdown" });
+armable(document.getElementById("restart"), "reiniciar", { t: "power", a: "restart" });
 armable(document.getElementById("sleep"), "suspender", { t: "power", a: "sleep" });
 
 // ── Apagado programado: cuenta atrás local, reconciliada con el servidor ──

@@ -32,3 +32,8 @@
     pickBtn.disabled = false;
     pickBtn.textContent = original;
   };
+
+  // El checkbox de sincronización guarda al cambiar: desmarcar sin enviar
+  // el formulario se perdía al refrescar y parecía que no hacía nada.
+  const volSync = document.getElementById("volume-sync");
+  volSync?.addEventListener("change", () => volSync.form.requestSubmit());

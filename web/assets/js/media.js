@@ -1,4 +1,4 @@
-import { token, onSync, onBluetooth } from "./connection.js";
+import { token, onSync, onBluetooth, onVolume } from "./connection.js";
 
 // ── Media: volumen real y salida de audio (servidor: /api/audio*) ──
 const devicesEl = document.getElementById("audio-devices");
@@ -110,4 +110,5 @@ onBluetooth(on => {
   btSwitch.setAttribute("aria-checked", String(on));
   setTimeout(loadAudio, 400);
 });
+onVolume(() => loadAudio());
 onSync(() => { loadAudio(); loadBluetooth(); });

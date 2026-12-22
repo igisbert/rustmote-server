@@ -1,4 +1,9 @@
-use std::{collections::HashMap, path::PathBuf, sync::Mutex, time::SystemTime};
+use std::{
+    collections::HashMap,
+    path::PathBuf,
+    sync::{Arc, Mutex, atomic::AtomicBool},
+    time::SystemTime,
+};
 
 use crate::config::{Item, SearchTarget};
 use crate::constants::PLACEHOLDER_TOKEN_PREFIX;
@@ -22,6 +27,8 @@ pub(crate) struct App {
     pub(crate) drag_held: Mutex<bool>,
     // Instant (epoch) of a shutdown scheduled through the API, if any.
     pub(crate) shutdown_at: Mutex<Option<SystemTime>>,
+    // Polling de volumen activo, configurable en /setup sin reiniciar.
+    pub(crate) volume_sync: Arc<AtomicBool>,
     pub(crate) http: reqwest::Client,
     pub(crate) events: tokio::sync::broadcast::Sender<&'static str>,
 }

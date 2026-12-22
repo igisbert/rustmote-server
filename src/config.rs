@@ -27,14 +27,21 @@ pub(crate) struct SearchTarget {
 pub(crate) struct Config {
     pub(crate) token: String,
     pub(crate) port: u16,
+    #[serde(default = "default_true")]
+    pub(crate) volume_sync: bool,
     pub(crate) items: Vec<Item>,
     #[serde(default = "default_searches")]
     pub(crate) searches: Vec<SearchTarget>,
 }
+fn default_true() -> bool {
+    true
+}
+
 pub(crate) fn persist_config(app: &App) -> Result<(), String> {
     let cfg = Config {
         token: app.token.lock().unwrap().clone(),
         port: app.port.lock().unwrap().clone(),
+        volume_sync: app.volume_sync.load(std::sync::atomic::Ordering::Relaxed),
         items: app.items.lock().unwrap().clone(),
         searches: app.searches.lock().unwrap().clone(),
     };
@@ -108,6 +115,7 @@ pub(crate) fn load_config() -> (Config, PathBuf) {
         Config {
             token: String::new(),
             port: DEFAULT_PORT,
+            volume_sync: true,
             items: default_items(),
             searches: default_searches(),
         },
