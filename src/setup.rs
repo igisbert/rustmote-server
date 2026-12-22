@@ -654,22 +654,9 @@ pub(crate) async fn setup_save(
     *a.port.lock().unwrap() = form.port;
     a.volume_sync.store(volume_sync, Ordering::Relaxed);
 
-    let restart = if form.port != a.bound_port {
-        "El puerto cambió: reinicia el programa para usar el puerto nuevo; al volver a abrir esta página verás el QR actualizado."
-    } else {
-        "Ya puedes usar el token nuevo desde el móvil, sin reiniciar."
-    };
-    let qr = qr_section(&a);
-    Html(format!(
-        "<!doctype html><html lang=\"es\"><meta charset=\"utf-8\"><title>Mando, guardado</title>\
-         <style>body{{font-family:system-ui;background:#000000;color:#f0f0f0;display:grid;place-items:center;min-height:100dvh;margin:0;padding:20px}}\
-         .qr{{text-align:center}} .qr pre{{display:inline-block;background:#f0f0f0;color:#000000;padding:18px;border-radius:16px;\
-         font-family:ui-monospace,Consolas,monospace;font-size:10px;line-height:1;overflow-x:auto}} a{{color:#9281f7;text-underline-offset:3px}}</style>\
-         <body><main><h1>Guardado</h1><p>Token: <code>{token}</code></p><p>Puerto guardado: {}</p><p>{restart}</p>{qr}\
-         <p><a href=\"/setup\">Volver a configuración</a></p></main></body></html>",
-        form.port
-    ))
-    .into_response()
+    // Como el resto de guardados de /setup: volver a la página, donde el
+    // QR y el aviso de reinicio por puerto ya están a la vista.
+    Redirect::to("/setup#conexion").into_response()
 }
 
 #[cfg(test)]
