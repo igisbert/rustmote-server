@@ -140,7 +140,8 @@
   .pad-hints {
     text-transform: none;
     letter-spacing: normal;
-    line-height: 1.9;
+    font-size: 15px;
+    line-height: 2.2;
     text-align: center;
     pointer-events: none;
 

@@ -13,7 +13,7 @@ const touchDist = ts =>
 let last = null, moved = false, t0 = 0, startX = 0, startY = 0;
 let maxFingers = 0, multiT = 0, multiX = 0, multiY = 0;
 let longTimer = null, dragArmed = false, dragging = false;
-let pinchDist = 0, pinching = false, pinchAcc = 0;
+let pinchDist = 0, pinchStart = 0, pinching = false, pinchAcc = 0;
 let precise = false;
 
 function disarm() {
@@ -45,6 +45,7 @@ pad.ontouchstart = e => {
     multiX = e.touches[0].clientX;
     multiY = e.touches[0].clientY;
     pinchDist = touchDist(e.touches);
+    pinchStart = pinchDist;
     pinching = false;
     pinchAcc = 0;
   }
@@ -57,13 +58,21 @@ pad.ontouchmove = e => {
     disarm();
     if (e.touches.length === 2) {
       const d = touchDist(e.touches);
-      if (!pinching && Math.abs(d - pinchDist) > 12) pinching = true;
-      if (pinching) {
+      if (!pinching) {
+        // Activar pronto contando desde el inicio: una pinza corta ya
+        // produce su primer paso sin perder el recorrido previo.
+        if (Math.abs(d - pinchStart) > 6) {
+          pinching = true;
+          pinchAcc = d - pinchStart;
+        }
+      } else {
         pinchAcc += d - pinchDist;
-        const step = Math.trunc(pinchAcc / 10);
+      }
+      if (pinching) {
+        const step = Math.trunc(pinchAcc / 8);
         if (step !== 0) {
           send({ t: "scroll", dy: -step, ctrl: true });
-          pinchAcc -= step * 10;
+          pinchAcc -= step * 8;
         }
       }
       pinchDist = d;
