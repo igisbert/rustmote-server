@@ -510,7 +510,11 @@
 
       /* Las flechas, un toque de acento en el glifo (identificador del
          clúster; sin relleno, como manda la guía de diseño) */
-      button { color: var(--accent); }
+      button {
+        color: var(--accent);
+        background: color-mix(in srgb, var(--accent) 20%, var(--surface-2));
+        border-color: color-mix(in srgb, var(--accent) 38%, var(--line));
+      }
 
       .enter-btn {
         background: var(--accent-dim);
