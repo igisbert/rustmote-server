@@ -65,10 +65,6 @@ scrollStrip.ontouchend = e => {
 document.getElementById("lclick").onclick = () => send({ t: "click", b: "left" });
 document.getElementById("mclick").onclick = () => send({ t: "click", b: "middle" });
 document.getElementById("rclick").onclick = () => send({ t: "click", b: "right" });
-document.getElementById("dclic").onclick = () => {
-  send({ t: "click", b: "left" });
-  send({ t: "click", b: "left" });
-};
 
 const preciseBtn = document.getElementById("precise-toggle");
 preciseBtn.onclick = () => {

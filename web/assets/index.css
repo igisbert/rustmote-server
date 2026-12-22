@@ -102,6 +102,7 @@
     min-height: 120px;
     display: flex;
     gap: 8px;
+    margin-top: 8px;
   }
 
   #pad {
@@ -156,6 +157,7 @@
   }
 
   .row--2 { grid-template-columns: 1fr 1fr; }
+  .row--3 { grid-template-columns: repeat(3, 1fr); }
 
   /* Clics bajo el touchpad, al alcance del pulgar */
   .clicks-row {
@@ -196,6 +198,13 @@
       border-color: var(--accent);
       color: var(--strong);
     }
+  }
+
+  /* ── Media: teclas de reproductor (YouTube y similares) ── */
+  .repro-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
   }
 
   .audio-device {
@@ -434,31 +443,42 @@
     &:active { background: var(--surface-3); }
   }
 
+  /* Botones que en realidad mandan una letra (M, F, J…): la letra va en la esquina */
+  .with-letter { position: relative; }
+
+  .key-letter {
+    position: absolute;
+    top: 4px;
+    right: 7px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1;
+    color: var(--muted);
+    pointer-events: none;
+  }
+
   .keys {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 8px;
 
-    /* Botones que en realidad mandan una letra (M, F): la letra va en la esquina */
-    .with-letter { position: relative; }
-
-    .key-letter {
-      position: absolute;
-      top: 4px;
-      right: 7px;
-      font-size: 13px;
-      font-weight: 600;
-      line-height: 1;
-      color: var(--muted);
-      pointer-events: none;
-    }
-
-    /* Cluster de flechas en T invertida, como en un teclado de verdad */
+    /* Cruceta de flechas con Enter en el centro, como en un teclado de verdad */
     .arrows {
       grid-column: span 3;
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 8px;
+
+      /* Las flechas, un toque de acento en el glifo (identificador del
+         clúster; sin relleno, como manda la guía de diseño) */
+      button { color: var(--accent); }
+
+      .enter-btn {
+        background: var(--accent-dim);
+        border-color: var(--accent);
+        color: var(--strong);
+        font-weight: 600;
+      }
     }
   }
 
@@ -569,6 +589,18 @@
       color: var(--danger-text);
     }
   }
+
+  /* Bloquear: mismo tamaño, radio y separación que el resto de Energía, sin el tinte de peligro */
+  .lock-btn {
+    background: var(--surface-2);
+    border-color: var(--line);
+    color: var(--strong);
+  }
+
+  #screen-energia { justify-content: flex-end; }
+
+  /* Teclado: contenido pegado abajo sin recortar por arriba cuando desborda */
+  #screen-teclado > h2:first-of-type { margin-top: auto; }
 
   .sched-min-row {
     display: flex;

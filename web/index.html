@@ -18,6 +18,10 @@
   <main>
     <!-- Ratón: touchpad a todo alto, clics debajo -->
     <section class="screen active" id="screen-raton" aria-label="Ratón">
+      <div class="row row--2">
+        <button data-k="back" aria-label="Atrás (navegador)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> Atrás</button>
+        <button data-k="fwd" aria-label="Adelante (navegador)">Adelante <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></button>
+      </div>
 
       <div class="pad-wrap">
         <div id="pad">touchpad</div>
@@ -28,7 +32,6 @@
         <button id="lclick">Clic izq.</button>
         <button id="mclick">Central</button>
         <button id="rclick">Clic dcho.</button>
-        <button id="dclic">Doble clic</button>
       </div>
 
       <div class="clicks-row">
@@ -40,16 +43,26 @@
     <!-- Media: transporte, volumen y salida de audio -->
     <section class="screen" id="screen-media" aria-label="Media">
       <h2 style="margin-top: 0;">Reproducción</h2>
-      <div class="row" style="margin-top: 0;">
+      <div class="row row--3" style="margin-top: 0;">
         <button data-k="prev" aria-label="Anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-3.029 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432z"/><path d="M3 20V4"/></svg></button>
         <button data-k="playpause" aria-label="Reproducir o pausar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"/></svg></button>
         <button data-k="next" aria-label="Siguiente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4v16"/><path d="M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z"/></svg></button>
+      </div>
+      <div class="row row--2">
         <button data-k="left" aria-label="Retroceder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6a2 2 0 0 0-3.414-1.414l-6 6a2 2 0 0 0 0 2.828l6 6A2 2 0 0 0 12 18z"/><path d="M22 6a2 2 0 0 0-3.414-1.414l-6 6a2 2 0 0 0 0 2.828l6 6A2 2 0 0 0 22 18z"/></svg></button>
         <button data-k="right" aria-label="Adelantar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6a2 2 0 0 1 3.414-1.414l6 6a2 2 0 0 1 0 2.828l-6 6A2 2 0 0 1 12 18z"/><path d="M2 6a2 2 0 0 1 3.414-1.414l6 6a2 2 0 0 1 0 2.828l-6 6A2 2 0 0 1 2 18z"/></svg></button>
       </div>
-      <div class="row row--2">
-        <button data-k="back" aria-label="Atrás (navegador)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> Atrás</button>
-        <button data-k="fwd" aria-label="Adelante (navegador)">Adelante <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></button>
+      <h2>YouTube</h2>
+      <div class="repro-grid">
+        <button class="with-letter" data-k="j" aria-label="Retroceder 10 segundos (tecla J)"><span class="key-letter">J</span>-10 s</button>
+        <button class="with-letter" data-k="l" aria-label="Avanzar 10 segundos (tecla L)"><span class="key-letter">L</span>+10 s</button>
+        <button class="with-letter" data-k="m" aria-label="Silenciar el reproductor (tecla M, solo YouTube y similares)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z"/><path d="m16.5 14.5 5-5"/><path d="m16.5 9.5 5 5"/></svg><span class="key-letter">M</span></button>
+        <button class="with-letter" data-k="t" aria-label="Modo cine (tecla T)"><span class="key-letter">T</span>Cine</button>
+        <button class="with-letter" data-k="i" aria-label="Miniplayer (tecla I)"><span class="key-letter">I</span>Mini</button>
+        <button class="with-letter" data-k="f" aria-label="Pantalla completa (tecla F)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg><span class="key-letter">F</span></button>
+        <button class="with-letter" data-k="speeddown" aria-label="Reducir velocidad (Shift+menor)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 10 2 4v3a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3a8 8 0 1 0-16 0v3a1 1 0 0 0 1 1h2a1 1 0 0 0 1-1v-3l2-4z"/><path d="M4.82 7.9 8 10"/><path d="M15.18 7.9 12 10"/><path d="M16.93 10H20a2 2 0 0 1 0 4H2"/></svg><span class="key-letter">&lt;</span></button>
+        <button class="with-letter" data-k="speed" aria-label="Aumentar velocidad (Shift+mayor)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 16a3 3 0 0 1 2.24 5"/><path d="M18 12h.01"/><path d="M18 21h-8a4 4 0 0 1-4-4 7 7 0 0 1 7-7h.2L9.6 6.4a1 1 0 1 1 2.8-2.8L15.8 7h.2c3.3 0 6 2.7 6 6v1a2 2 0 0 1-2 2h-1a3 3 0 0 0-3 3"/><path d="M20 8.54V4a2 2 0 1 0-4 0v3"/><path d="M7.612 12.524a3 3 0 1 0-1.6 4.3"/></svg><span class="key-letter">&gt;</span></button>
+        <button class="with-letter" data-k="nextvid" aria-label="Siguiente video (Shift+N)"><span class="key-letter">N</span>Siguiente</button>
       </div>
       <h2>Volumen</h2>
       <div class="vol-row">
@@ -102,35 +115,42 @@
 
     <!-- Teclado: texto/dictado y teclas especiales -->
     <section class="screen" id="screen-teclado" aria-label="Teclado">
-      <h2>Escribir / dictar</h2>
-      <div class="row--text">
-        <input id="txt" placeholder="Escribe o dicta con el teclado…" autocomplete="off">
-        <button id="send">Enviar</button>
-      </div>
-
       <h2>Teclas especiales</h2>
       <div class="keys">
         <button data-k="esc">Esc</button>
-        <button data-k="enter">Enter</button>
-        <button data-k="backspace" aria-label="Retroceso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5a2 2 0 0 0-1.344.519l-6.328 5.74a1 1 0 0 0 0 1.481l6.328 5.741A2 2 0 0 0 10 19h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z"/><path d="m12 9 6 6"/><path d="m18 9-6 6"/></svg></button>
-        <button data-k="tab">Tab</button>
         <button data-k="f5">F5</button>
         <button data-k="f11">F11</button>
-        <button data-k="altf4" aria-label="Cerrar ventana (Alt+F4)">Alt+F4</button>
-        <button data-k="ctrlw" aria-label="Cerrar pestaña o ventana (Ctrl+W)">Ctrl+W</button>
         <button data-k="wintab" aria-label="Cambiar de ventana (Vista de tareas, Win+Tab)">Apps</button>
+        <button data-k="ctrlpgdn" aria-label="Pestaña siguiente (Ctrl+AvPág)">Pestaña →</button>
+        <button data-k="altf4" aria-label="Cerrar ventana (Alt+F4)">Alt+F4</button>
         <button data-k="ctrlt" aria-label="Nueva pestaña (Ctrl+T)">Ctrl+T</button>
-        <button class="with-letter" data-k="m" aria-label="Silenciar el reproductor (tecla M, solo YouTube y similares)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z"/><path d="m16.5 14.5 5-5"/><path d="m16.5 9.5 5 5"/></svg><span class="key-letter">M</span></button>
-        <button class="with-letter" data-k="f" aria-label="Pantalla completa (tecla F)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg> Pantalla comp.<span class="key-letter">F</span></button>
+        <button data-k="ctrlw" aria-label="Cerrar pestaña o ventana (Ctrl+W)">Ctrl+W</button>
+        <button data-k="delete" aria-label="Suprimir">Supr</button>
+        <button data-k="backspace" aria-label="Retroceso"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5a2 2 0 0 0-1.344.519l-6.328 5.74a1 1 0 0 0 0 1.481l6.328 5.741A2 2 0 0 0 10 19h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z"/><path d="m12 9 6 6"/><path d="m18 9-6 6"/></svg></button>
+        <button data-k="tab">Tab</button>
         <button data-k="space">Espacio</button>
-        <div class="arrows" role="group" aria-label="Flechas de dirección">
+        <button data-k="ctrlx" aria-label="Cortar (Ctrl+X)">Ctrl+X</button>
+        <button data-k="ctrlc" aria-label="Copiar (Ctrl+C)">Ctrl+C</button>
+        <button data-k="ctrlv" aria-label="Pegar (Ctrl+V)">Ctrl+V</button>
+        <button data-k="zoomin" aria-label="Acercar zoom (Ctrl+ =)">Más zoom</button>
+        <button data-k="zoomout" aria-label="Alejar zoom (Ctrl+-)">Menos zoom</button>
+        <button data-k="zoomreset" aria-label="Restablecer zoom al 100% (Ctrl+0)">Reset zoom</button>
+        <div class="arrows" role="group" aria-label="Flechas de dirección y Enter">
           <span></span>
           <button data-k="up" aria-label="Cursor arriba"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m18 15-6-6-6 6"/></svg></button>
           <span></span>
           <button data-k="left" aria-label="Cursor a la izquierda"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg></button>
-          <button data-k="down" aria-label="Cursor abajo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+          <button class="enter-btn" data-k="enter">Enter</button>
           <button data-k="right" aria-label="Cursor a la derecha"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></button>
+          <span></span>
+          <button data-k="down" aria-label="Cursor abajo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+          <span></span>
         </div>
+      </div>
+      <h2>Escribir / dictar</h2>
+      <div class="row--text">
+        <input id="txt" placeholder="Escribe o dicta con el teclado…" autocomplete="off">
+        <button id="send">Enviar</button>
       </div>
     </section>
 
@@ -139,6 +159,7 @@
       <h2>Energía</h2>
       <button class="power-btn" id="sleep"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg>Suspender</button>
       <button class="power-btn" id="off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></svg>Apagar el equipo</button>
+      <button class="power-btn lock-btn" data-k="winl" aria-label="Bloquear equipo (Win+L)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>Bloquear equipo</button>
 
       <h2>Apagado programado</h2>
       <div id="sched-setup">

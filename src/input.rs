@@ -145,6 +145,15 @@ fn handle(m: Msg, a: &App) {
             // Win+Tab abre la Vista de tareas y se queda abierta sola:
             // sin modificadores retenidos no hay estado que desincronizar.
             // (back/fwd are the browser history shortcuts Alt+Left/Right.)
+            // Zoom in vía VK_OEM_PLUS directo: Unicode('=') caía en la tecla
+            // "0=" del layout ES (enigo descarta el estado Shift de VkKeyScan),
+            // y Ctrl+Shift+0 no es ningún comando de zoom en el navegador.
+            if k == "zoomin" {
+                let _ = e.key(Key::Control, Direction::Press);
+                let _ = e.key(Key::OEMPlus, Direction::Click);
+                let _ = e.key(Key::Control, Direction::Release);
+                return;
+            }
             let combo = match k.as_str() {
                 "back" => Some((Key::Alt, Key::LeftArrow)),
                 "fwd" => Some((Key::Alt, Key::RightArrow)),
@@ -152,6 +161,17 @@ fn handle(m: Msg, a: &App) {
                 "ctrlw" => Some((Key::Control, Key::Unicode('w'))),
                 "ctrlt" => Some((Key::Control, Key::Unicode('t'))),
                 "wintab" => Some((Key::Meta, Key::Tab)),
+                "ctrlpgdn" => Some((Key::Control, Key::PageDown)),
+                "ctrlx" => Some((Key::Control, Key::Unicode('x'))),
+                "ctrlc" => Some((Key::Control, Key::Unicode('c'))),
+                "ctrlv" => Some((Key::Control, Key::Unicode('v'))),
+                "zoomout" => Some((Key::Control, Key::Unicode('-'))),
+                "zoomreset" => Some((Key::Control, Key::Unicode('0'))),
+                "winl" => Some((Key::Meta, Key::Unicode('l'))),
+                "nextvid" => Some((Key::Shift, Key::Unicode('n'))),
+                // Shift+punto físico, no el carácter '>' (enigo lo resolvía mal)
+                "speed" => Some((Key::Shift, Key::Unicode('.'))),
+                "speeddown" => Some((Key::Shift, Key::Unicode(','))),
                 _ => None,
             };
             if let Some((modifier, key)) = combo {
@@ -180,6 +200,12 @@ fn handle(m: Msg, a: &App) {
                 "f11" => Key::F11,
                 "f" => Key::Unicode('f'),
                 "m" => Key::Unicode('m'),
+                "j" => Key::Unicode('j'),
+                "l" => Key::Unicode('l'),
+                "t" => Key::Unicode('t'),
+                "i" => Key::Unicode('i'),
+                "c" => Key::Unicode('c'),
+                "delete" => Key::Delete,
                 _ => return,
             };
             let _ = e.key(key, Direction::Click);
@@ -280,6 +306,31 @@ mod tests {
             serde_json::from_str::<Msg>(r#"{"t":"key","k":"ctrlt"}"#),
             Ok(Msg::Key { k } ) if k == "ctrlt"
         ));
+        for k in [
+            "j",
+            "l",
+            "t",
+            "i",
+            "c",
+            "speed",
+            "speeddown",
+            "ctrlpgdn",
+            "ctrlx",
+            "ctrlc",
+            "ctrlv",
+            "zoomin",
+            "zoomout",
+            "zoomreset",
+            "winl",
+            "nextvid",
+            "delete",
+        ] {
+            let json = format!(r#"{{"t":"key","k":"{k}"}}"#);
+            assert!(matches!(
+                serde_json::from_str::<Msg>(&json),
+                Ok(Msg::Key { .. })
+            ));
+        }
     }
 
     #[test]
