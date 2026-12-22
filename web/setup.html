@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mando, configuración local</title>
+<title>Rustmote, configuración local</title>
   <link rel="stylesheet" href="/assets/tokens.css">
   <link rel="stylesheet" href="/assets/base.css">
   <link rel="stylesheet" href="/assets/setup.css">
@@ -11,7 +11,7 @@
 </head>
 <body>
   <header class="topbar">
-    <h1>MANDO · ESTE PC</h1>
+    <h1>RUSTMOTE · ESTE PC</h1>
   </header>
 
   <div class="layout">
@@ -22,7 +22,10 @@
 
       <form method="post" action="/setup">
         <label for="token">Token (mín. 4 caracteres)</label>
-        <input id="token" name="token" type="text" placeholder="Ej.: 1234 para probar" autocomplete="off" __REQUIRED__>
+        <div class="token-row">
+          <input id="token" name="token" type="password" placeholder="Ej.: 1234 para probar" autocomplete="off" __REQUIRED__>
+          <button type="button" class="show-token" id="show-token" aria-pressed="false">Mostrar</button>
+        </div>
         <button type="button" class="gen-token" id="gen-token">Generar token aleatorio</button>
 
         <label for="port">Puerto</label>
@@ -31,7 +34,19 @@
         <button type="submit">Guardar conexión</button>
       </form>
 
+      <div class="setting-row">
+        <label for="autostart">Arrancar con Windows</label>
+        <button type="button" class="switch" id="autostart" role="switch" aria-checked="__AUTOSTART_CHECKED__" aria-label="Arrancar con Windows"></button>
+      </div>
+      <p class="note">Al iniciar sesión, Rustmote arranca en segundo plano con su icono en la bandeja del sistema (doble clic para la configuración; clic derecho para arrancar/parar el servidor o salir).</p>
+
       __SERVER_INFO__
+
+      <div class="setup-actions">
+        <a href="/setup/export" download="rustmote-config.toml">Descargar config (copia)</a>
+        <form method="post" action="/setup/open-icons"><button type="submit">Abrir carpeta de iconos</button></form>
+      </div>
+      <p class="note">La copia de la config incluye el token: guárdala como un secreto.</p>
 
       __QR__
 
@@ -65,7 +80,7 @@
 
               <label for="item-icon">Icono</label>
               <select id="item-icon" name="icon">__ICON_OPTIONS__</select>
-              <p class="note">Automático reconoce YouTube, Netflix, Twitch, Google… por el nombre y la web. Lo que no conozca (la panadería de tu pueblo) sale con un icono genérico. ¿Quieres un logo que no está? Deja su `.svg` en la carpeta `icons/` junto al programa (ver `icons/LEEME.md`), reinicia y aparecerá aquí.</p>
+              <p class="note">Automático reconoce YouTube, Netflix, Twitch, Google… por el nombre y la web. Lo que no conozca (la panadería de tu pueblo) sale con un icono genérico. ¿Quieres un logo que no está? Deja su `.svg` en la carpeta de iconos del programa (botón «Abrir carpeta de iconos» en Conexión), reinicia y aparecerá aquí.</p>
 
               <label>Qué abre</label>
               <div class="kind-row">

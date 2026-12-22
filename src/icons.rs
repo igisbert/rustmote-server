@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::config::Item;
 
@@ -8,6 +8,9 @@ pub(crate) struct CustomIcon {
     // the fill/stroke that give the icon its color.
     pub(crate) svg: String,
 }
+
+// All SVG files shipped in icons/, embedded by build.rs at compile time.
+include!(concat!(env!("OUT_DIR"), "/embedded_icons.rs"));
 pub(crate) fn normalize_key(s: &str) -> String {
     s.chars()
         .filter(|c| c.is_ascii_alphanumeric())
@@ -65,8 +68,8 @@ pub(crate) fn icon_svg(item: &Item, custom: &[CustomIcon]) -> String {
             };
         }
     }
-    // Generic fallbacks are files too (generic-web.svg / generic-app.svg);
-    // if the user deleted them, render an empty placeholder slot.
+    // Generic fallbacks ship embedded in the exe (see load_custom_icons),
+    // so this normally always finds one; empty placeholder is the safeguard.
     let generic_key = resolve_icon_key(item, custom);
     if let Some(c) = custom.iter().find(|c| c.key == generic_key) {
         return if c.svg.trim_start().starts_with("<svg") {
@@ -134,52 +137,55 @@ pub(crate) fn html_escape(s: &str) -> String {
         .replace('"', "&quot;")
         .replace('\'', "&#39;")
 }
-// User icon files live in an icons/ folder (next to the .exe for a
-// released build, project root during `cargo run` — same rule as config).
-// Drop {key}.svg files there, restart, and they appear in /setup.
-pub(crate) fn load_custom_icons() -> Vec<CustomIcon> {
-    let mut candidates: Vec<PathBuf> = Vec::new();
-    if let Some(exe) = std::env::current_exe()
-        .ok()
-        .and_then(|p| p.parent().map(|d| d.to_path_buf()))
-    {
-        candidates.push(exe.join("icons"));
-    }
-    if let Ok(cwd) = std::env::current_dir() {
-        candidates.push(cwd.join("icons"));
-    }
-    let Some(dir) = candidates.iter().find(|d| d.is_dir()) else {
-        return Vec::new();
-    };
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return Vec::new();
-    };
-    let mut files: Vec<PathBuf> = entries
-        .flatten()
-        .map(|e| e.path())
-        .filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("svg")) && p.is_file())
-        .collect();
-    files.sort();
+// User icon files live in the icons/ folder resolved by
+// `config::resolve_icons_dir` (the data dir for a released build, project
+// root during `cargo run`). Drop {key}.svg files there, restart, and they
+// appear in /setup. A file on disk always wins over the embedded copy.
+pub(crate) fn load_custom_icons(dir: &Path) -> Vec<CustomIcon> {
     let mut icons: Vec<CustomIcon> = Vec::new();
-    for path in files {
-        let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
-            continue;
-        };
-        let Ok(text) = std::fs::read_to_string(&path) else {
-            continue;
-        };
-        let svg = match (text.find("<svg"), text.rfind("</svg>")) {
-            (Some(start), Some(end)) if end > start => text[start..end + 6].trim().to_string(),
-            _ => text.trim().to_string(),
-        };
-        if !svg.is_empty() {
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        let mut files: Vec<PathBuf> = entries
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| {
+                p.extension().is_some_and(|x| x.eq_ignore_ascii_case("svg")) && p.is_file()
+            })
+            .collect();
+        files.sort();
+        for path in files {
+            let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
+                continue;
+            };
+            let Ok(text) = std::fs::read_to_string(&path) else {
+                continue;
+            };
+            let svg = extract_svg(&text);
+            if !svg.is_empty() {
+                icons.push(CustomIcon {
+                    key: stem.to_lowercase(),
+                    svg,
+                });
+            }
+        }
+    }
+    // Shipped icons embedded in the exe (build.rs): a standalone build
+    // with no icons/ folder beside it still gets every brand/generic icon.
+    for (key, content) in EMBEDDED_ICONS {
+        if !icons.iter().any(|c| c.key == *key) {
             icons.push(CustomIcon {
-                key: stem.to_lowercase(),
-                svg,
+                key: (*key).to_string(),
+                svg: extract_svg(content),
             });
         }
     }
     icons
+}
+
+fn extract_svg(text: &str) -> String {
+    match (text.find("<svg"), text.rfind("</svg>")) {
+        (Some(start), Some(end)) if end > start => text[start..end + 6].trim().to_string(),
+        _ => text.trim().to_string(),
+    }
 }
 #[cfg(test)]
 mod tests {
@@ -232,6 +238,26 @@ mod tests {
         assert!(icon_is_allowed("generic-web", &custom));
         assert!(icon_is_allowed("youtube", &custom));
         assert!(!icon_is_allowed("../evil", &custom));
+    }
+
+    #[test]
+    fn embedded_icons_load_without_icons_folder() {
+        let icons = load_custom_icons(Path::new("no-such-icons-dir"));
+        for key in ["generic-web", "generic-app", "netflix", "youtube", "spotify"] {
+            let icon = icons.iter().find(|c| c.key == key).unwrap();
+            assert!(icon.svg.starts_with("<svg"), "{key} should be embedded");
+        }
+    }
+
+    #[test]
+    fn icons_folder_file_wins_over_embedded_generic() {
+        let dir = std::env::temp_dir().join(format!("mando-icons-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("generic-web.svg"), "<svg>mine</svg>").unwrap();
+        let icons = load_custom_icons(&dir);
+        let _ = std::fs::remove_dir_all(&dir);
+        let icon = icons.iter().find(|c| c.key == "generic-web").unwrap();
+        assert_eq!(icon.svg, "<svg>mine</svg>");
     }
 
     #[test]

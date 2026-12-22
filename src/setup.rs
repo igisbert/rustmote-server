@@ -7,12 +7,14 @@ use std::{
 use axum::{
     Json,
     extract::{ConnectInfo, Form, Query, State},
-    http::StatusCode,
+    http::{StatusCode, header},
     response::{Html, IntoResponse, Redirect},
 };
 use serde::Deserialize;
 
-use crate::config::{Config, Item, SearchTarget, persist_config, search_icon_item};
+use crate::config::{
+    Config, Item, SearchTarget, config_text, persist_config, search_icon_item,
+};
 use crate::constants::*;
 use crate::icons::{
     CustomIcon, html_escape, icon_is_allowed, icon_options_html, icon_svg, selected_icon_value,
@@ -329,11 +331,12 @@ fn server_info_section(app: &App) -> String {
         "<div class=\"server-info\">\
          <p><span>Config:</span> <code>{}</code></p>\
          <p><span>Puerto en escucha:</span> {}</p>\
-         <p><span>Iconos cargados:</span> {}</p>\
+         <p><span>Iconos cargados:</span> {} en <code>{}</code></p>\
          </div>",
         html_escape(&app.config_path.display().to_string()),
         app.bound_port,
         app.custom_icons.len(),
+        html_escape(&app.icons_dir.display().to_string()),
     )
 }
 
@@ -438,6 +441,14 @@ pub(crate) async fn setup_form(
         .replace("__QR__", &qr_section(&a))
         .replace("__PORT__", &a.port.lock().unwrap().to_string())
         .replace(
+            "__AUTOSTART_CHECKED__",
+            if crate::autostart::is_enabled() {
+                "true"
+            } else {
+                "false"
+            },
+        )
+        .replace(
             "__VOLUME_SYNC_CHECKED__",
             if a.volume_sync.load(Ordering::Relaxed) {
                 "true"
@@ -469,14 +480,30 @@ pub(crate) async fn setup_form(
     Html(html).into_response()
 }
 
-fn bad_request(msg: &str) -> axum::response::Response {
+// Full styled page (same sheets as /setup) so a validation error does not
+// drop the user on a bare unstyled page right when they are already lost.
+fn error_page(status: StatusCode, msg: &str) -> axum::response::Response {
     (
-        StatusCode::BAD_REQUEST,
+        status,
         Html(format!(
-            "{msg} <p><a href=\"/setup#accesos\">Volver a configuración</a></p>"
+            "<!doctype html><html lang=\"es\"><head><meta charset=\"utf-8\">\
+             <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
+             <title>Rustmote, configuración local</title>\
+             <link rel=\"stylesheet\" href=\"/assets/tokens.css\">\
+             <link rel=\"stylesheet\" href=\"/assets/base.css\">\
+             <link rel=\"stylesheet\" href=\"/assets/setup.css\"></head>\
+             <body><header class=\"topbar\"><h1>RUSTMOTE · ESTE PC</h1></header>\
+             <main><h2>No se pudo guardar</h2><p class=\"error-msg\">{}</p>\
+             <p><a class=\"back-link\" href=\"/setup#accesos\">Volver a configuración</a></p>\
+             </main></body></html>",
+            html_escape(msg)
         )),
     )
         .into_response()
+}
+
+fn bad_request(msg: &str) -> axum::response::Response {
+    error_page(StatusCode::BAD_REQUEST, msg)
 }
 
 fn persist_or_500(a: &App, backup: Vec<Item>) -> axum::response::Response {
@@ -487,11 +514,10 @@ fn persist_or_500(a: &App, backup: Vec<Item>) -> axum::response::Response {
         }
         Err(_) => {
             *a.items.lock().unwrap() = backup;
-            (
+            error_page(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "No se pudo guardar config.toml junto al programa.",
             )
-                .into_response()
         }
     }
 }
@@ -596,11 +622,10 @@ fn persist_searches_or_500(a: &App, backup: Vec<SearchTarget>) -> axum::response
         }
         Err(_) => {
             *a.searches.lock().unwrap() = backup;
-            (
+            error_page(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 "No se pudo guardar config.toml junto al programa.",
             )
-                .into_response()
         }
     }
 }
@@ -736,11 +761,7 @@ pub(crate) async fn setup_save(
         return StatusCode::FORBIDDEN.into_response();
     }
     if form.port < MIN_PORT {
-        return (
-            StatusCode::BAD_REQUEST,
-            format!("El puerto debe estar entre {MIN_PORT} y 65535."),
-        )
-            .into_response();
+        return bad_request(&format!("El puerto debe estar entre {MIN_PORT} y 65535."));
     }
     let entered = form.token.trim();
     let token = if entered.is_empty() {
@@ -748,11 +769,9 @@ pub(crate) async fn setup_save(
         if token_is_set(&current) {
             current
         } else {
-            return (
-                StatusCode::BAD_REQUEST,
-                format!("Elige un token de al menos {MIN_TOKEN_LEN} caracteres."),
-            )
-                .into_response();
+            return bad_request(&format!(
+                "Elige un token de al menos {MIN_TOKEN_LEN} caracteres."
+            ));
         }
     } else if entered.len() >= MIN_TOKEN_LEN
         && entered.len() <= MAX_TOKEN_LEN
@@ -762,11 +781,9 @@ pub(crate) async fn setup_save(
     {
         entered.to_string()
     } else {
-        return (
-            StatusCode::BAD_REQUEST,
-            format!("Token no válido: de {MIN_TOKEN_LEN} a {MAX_TOKEN_LEN} caracteres, solo letras, números y . _ -"),
-        )
-            .into_response();
+        return bad_request(&format!(
+            "Token no válido: de {MIN_TOKEN_LEN} a {MAX_TOKEN_LEN} caracteres, solo letras, números y . _ -"
+        ));
     };
 
     let saved = Config {
@@ -781,11 +798,10 @@ pub(crate) async fn setup_save(
         Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     };
     if std::fs::write(&a.config_path, text).is_err() {
-        return (
+        return error_page(
             StatusCode::INTERNAL_SERVER_ERROR,
             "No se pudo guardar config.toml junto al programa.",
-        )
-            .into_response();
+        );
     }
     *a.token.lock().unwrap() = token.clone();
     *a.port.lock().unwrap() = form.port;
@@ -831,6 +847,66 @@ pub(crate) async fn volume_sync_set(
             a.volume_sync.store(previous, Ordering::Relaxed);
             StatusCode::INTERNAL_SERVER_ERROR.into_response()
         }
+    }
+}
+
+// Config backup download (loopback only: the file contains the token).
+pub(crate) async fn config_export(
+    State(a): State<Arc<App>>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+) -> impl IntoResponse {
+    if !addr.ip().is_loopback() {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    match config_text(&a) {
+        Ok(text) => axum::response::Response::builder()
+            .status(StatusCode::OK)
+            .header(header::CONTENT_TYPE, "text/toml; charset=utf-8")
+            .header(
+                header::CONTENT_DISPOSITION,
+                "attachment; filename=\"rustmote-config.toml\"",
+            )
+            .body(axum::body::Body::from(text))
+            .unwrap()
+            .into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+// Opens the icons/ folder in this PC's file explorer (loopback only), the
+// same folder the server loaded custom icons from at startup.
+pub(crate) async fn open_icons_dir(
+    State(a): State<Arc<App>>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+) -> impl IntoResponse {
+    if !addr.ip().is_loopback() {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    if std::fs::create_dir_all(&a.icons_dir).is_ok() {
+        let _ = std::process::Command::new("explorer")
+            .arg(&a.icons_dir)
+            .spawn();
+    }
+    Redirect::to("/setup#accesos").into_response()
+}
+
+#[derive(Deserialize)]
+pub(crate) struct AutostartForm {
+    autostart: bool,
+}
+
+// Autostart switch: applies at once via the HKCU Run key (see autostart.rs).
+pub(crate) async fn autostart_set(
+    State(_a): State<Arc<App>>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    Form(form): Form<AutostartForm>,
+) -> impl IntoResponse {
+    if !addr.ip().is_loopback() {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    match crate::autostart::set_enabled(form.autostart) {
+        Ok(()) => StatusCode::OK.into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
     }
 }
 

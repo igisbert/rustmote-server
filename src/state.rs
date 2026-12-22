@@ -22,6 +22,7 @@ pub(crate) struct App {
     pub(crate) port: Mutex<u16>,
     pub(crate) bound_port: u16,
     pub(crate) config_path: PathBuf,
+    pub(crate) icons_dir: PathBuf,
     pub(crate) enigo: Mutex<enigo::Enigo>,
     // True while the left button is locked down by the drag toggle.
     pub(crate) drag_held: Mutex<bool>,

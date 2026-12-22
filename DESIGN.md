@@ -1,4 +1,4 @@
-# Mando — design reference (adapted)
+# Rustmote — design reference (adapted)
 
 Source: user-supplied "Resend — black velvet with violet neon" reference.
 Adapted on purpose: **only colors, spacing, radii and numbers are taken
@@ -44,12 +44,11 @@ This is a simple remote + setup page; it just needs to look clean.
 - Violet marks identifiers/links/focus only — never headings or fills.
   Blue is for the selected tab. Green/red are semantic status/danger.
 - No gradients or glows on surfaces; the touchpad is flat black.
-- Icons: inline Lucide SVGs (unchanged) for UI. **All** launcher icons
-  are files in `icons/` next to the exe (see `icons/LEEME.md`) —
-  brand SVGs (Simple Icons, CC0) in brand color, plus `generic-web.svg`
-  and `generic-app.svg` fallbacks. Nothing is hardcoded in code; the
-  server loads the folder at startup and resolves each item by icon
-  key, then name/URL match against filenames, then generic. No emoji
-  in the UI; `config.toml` stores only the icon key (or "" for
-  automatic). Disney+ uses the generic web icon unless the user
-  supplies `icons/disneyplus.svg`.
+- Icons: inline Lucide SVGs (unchanged) for UI. Launcher icons ship
+  embedded in the exe (build.rs embeds every `icons/*.svg` in the repo
+  — brand SVGs in brand color, Simple Icons CC0, plus `generic-web.svg`
+  and `generic-app.svg` fallbacks); files dropped in the data dir's
+  `icons/` folder override the embedded ones at startup. The server
+  resolves each item by icon key, then name/URL match against
+  filenames, then generic. No emoji in the UI; `config.toml` stores
+  only the icon key (or "" for automatic).

@@ -1309,29 +1309,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f"
 
 [[package]]
-name = "mando"
-version = "0.1.0"
-dependencies = [
- "axum",
- "enigo",
- "image",
- "local-ip-address",
- "open",
- "qrcode",
- "reqwest",
- "rfd",
- "serde",
- "serde_json",
- "tokio",
- "tokio-stream",
- "toml",
- "wasapi",
- "windows 0.62.2",
- "windows-future",
- "xcap",
-]
-
-[[package]]
 name = "matchit"
 version = "0.7.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2135,6 +2112,29 @@ dependencies = [
  "ring",
  "rustls-pki-types",
  "untrusted",
+]
+
+[[package]]
+name = "rustmote"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "enigo",
+ "image",
+ "local-ip-address",
+ "open",
+ "qrcode",
+ "reqwest",
+ "rfd",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-stream",
+ "toml",
+ "wasapi",
+ "windows 0.62.2",
+ "windows-future",
+ "xcap",
 ]
 
 [[package]]

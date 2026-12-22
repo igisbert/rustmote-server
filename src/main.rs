@@ -1,6 +1,13 @@
+// Release builds run from the system tray (double-click / autostart) with
+// no console window; debug builds keep it for println! debugging.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 use std::{
     net::SocketAddr,
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
 };
 
 use axum::{
@@ -8,9 +15,11 @@ use axum::{
     routing::{get, post},
 };
 use enigo::{Enigo, Settings};
+use tokio::sync::oneshot;
 
 mod api;
 mod audio;
+mod autostart;
 mod bluetooth;
 mod config;
 mod constants;
@@ -22,6 +31,7 @@ mod screen;
 mod search;
 mod setup;
 mod state;
+mod tray;
 mod web;
 
 use api::{
@@ -29,14 +39,15 @@ use api::{
     item_icon, items, power_schedule_cancel, power_schedule_get, power_schedule_set, search_exec,
     searches_list,
 };
-use config::load_config;
+use config::{load_config, resolve_icons_dir};
 use constants::EVENTS_CHANNEL_CAPACITY;
 use icons::load_custom_icons;
 use input::ws;
 use screen::screen_stream;
 use setup::{
-    item_delete, item_move, item_quick, item_save, pick_exe, search_delete, search_move,
-    search_quick, search_save, setup_apps, setup_form, setup_save, volume_sync_set,
+    autostart_set, config_export, item_delete, item_move, item_quick, item_save, open_icons_dir,
+    pick_exe, search_delete, search_move, search_quick, search_save, setup_apps, setup_form,
+    setup_save, volume_sync_set,
 };
 use state::App;
 
@@ -44,7 +55,12 @@ use state::App;
 async fn main() {
     let (cfg, config_path) = load_config();
     let port = cfg.port;
-    let custom_icons = load_custom_icons();
+    let data_dir = config_path
+        .parent()
+        .map(|p| p.to_path_buf())
+        .unwrap_or_else(|| std::path::PathBuf::from("."));
+    let icons_dir = resolve_icons_dir(&data_dir);
+    let custom_icons = load_custom_icons(&icons_dir);
     if !custom_icons.is_empty() {
         let keys: Vec<&str> = custom_icons.iter().map(|c| c.key.as_str()).collect();
         println!("Iconos propios cargados (icons/): {}", keys.join(", "));
@@ -58,6 +74,7 @@ async fn main() {
         port: Mutex::new(port),
         bound_port: port,
         config_path,
+        icons_dir,
         enigo: Mutex::new(Enigo::new(&Settings::default()).unwrap()),
         drag_held: Mutex::new(false),
         shutdown_at: Mutex::new(None),
@@ -75,10 +92,96 @@ async fn main() {
     // tray there is no terminal to look at.
     println!("Configuración en este PC: http://127.0.0.1:{port}/setup");
 
-    let router = Router::new()
+    // System tray owns the lifecycle from here: it can start/stop the HTTP
+    // server and quit the process, while this loop drives those actions.
+    let (tray_tx, mut tray_rx) = tokio::sync::mpsc::unbounded_channel::<tray::TrayCommand>();
+    let server_running = Arc::new(AtomicBool::new(false));
+    let tray_running = server_running.clone();
+    tokio::task::spawn_blocking(move || tray::run(tray_tx, tray_running));
+
+    let mut server = Some(start_server(app.clone(), port));
+    server_running.store(true, Ordering::Relaxed);
+
+    while let Some(cmd) = tray_rx.recv().await {
+        match cmd {
+            tray::TrayCommand::OpenSetup => {
+                if server.is_none() {
+                    server = Some(start_server(app.clone(), port));
+                    server_running.store(true, Ordering::Relaxed);
+                }
+                let _ = open::that(format!("http://127.0.0.1:{port}/setup"));
+            }
+            tray::TrayCommand::OpenMando => {
+                if server.is_none() {
+                    server = Some(start_server(app.clone(), port));
+                    server_running.store(true, Ordering::Relaxed);
+                }
+                let token = app.token.lock().unwrap().clone();
+                let _ = open::that(format!("http://127.0.0.1:{port}/?t={token}"));
+            }
+            tray::TrayCommand::ToggleServer => {
+                if let Some(handle) = server.take() {
+                    stop_server(handle).await;
+                    server_running.store(false, Ordering::Relaxed);
+                } else {
+                    server = Some(start_server(app.clone(), port));
+                    server_running.store(true, Ordering::Relaxed);
+                }
+            }
+            tray::TrayCommand::Exit => {
+                if let Some(handle) = server.take() {
+                    stop_server(handle).await;
+                }
+                server_running.store(false, Ordering::Relaxed);
+                break;
+            }
+        }
+    }
+}
+
+type ServerHandle = (
+    oneshot::Sender<()>,
+    tokio::task::JoinHandle<std::io::Result<()>>,
+);
+
+fn start_server(app: Arc<App>, port: u16) -> ServerHandle {
+    let (shutdown_tx, shutdown_rx) = oneshot::channel::<()>();
+    let router = build_router(app);
+    let handle = tokio::spawn(async move {
+        let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
+        axum::serve(
+            listener,
+            router.into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .with_graceful_shutdown(async move {
+            let _ = shutdown_rx.await;
+        })
+        .await
+    });
+    (shutdown_tx, handle)
+}
+
+async fn stop_server(handle: ServerHandle) {
+    let _ = handle.0.send(());
+    let mut join = handle.1;
+    // Graceful shutdown waits on open streams (e.g. screen MJPEG); do not
+    // let a toggle from the tray hang forever on one.
+    if tokio::time::timeout(std::time::Duration::from_secs(3), &mut join)
+        .await
+        .is_err()
+    {
+        join.abort();
+    }
+}
+
+fn build_router(app: Arc<App>) -> Router {
+    Router::new()
         .route("/", get(index))
         .route("/setup", get(setup_form).post(setup_save))
         .route("/setup/volume-sync", post(volume_sync_set))
+        .route("/setup/autostart", post(autostart_set))
+        .route("/setup/export", get(config_export))
+        .route("/setup/open-icons", post(open_icons_dir))
         .route("/setup/item", post(item_save))
         .route("/setup/item/delete", post(item_delete))
         .route("/setup/item/quick", post(item_quick))
@@ -117,15 +220,5 @@ async fn main() {
         .route("/assets/js/index.js", get(web::index_js))
         .route("/assets/js/settings.js", get(web::settings_js))
         .route("/assets/js/media.js", get(web::media_js))
-        .with_state(app);
-
-    let l = tokio::net::TcpListener::bind(("0.0.0.0", port))
-        .await
-        .unwrap();
-    axum::serve(
-        l,
-        router.into_make_service_with_connect_info::<SocketAddr>(),
-    )
-    .await
-    .unwrap();
+        .with_state(app)
 }

@@ -26,16 +26,17 @@ y sin espacios:
 - Cuando el acceso se llama «Prime Video» o su URL contiene
   `primevideo`, el icono se asigna solo (Automático). Para `hbomax`
   selecciónalo en el desplegable.
-- Todos los iconos viven en esta carpeta, también los que trae el
-  programa (`youtube.svg`, `netflix.svg`, `max.svg`…). Para cambiar
-  uno, sustituye su archivo; para quitarlo, bórralo: su opción
-  desaparece del desplegable y ese acceso usará el genérico.
-- Si el programa se compila y se copia el `.exe` a otro sitio, copia
-  también esta carpeta `icons/` junto al `.exe` (igual que
-  `config.toml`).
+- Los iconos que trae el programa (`youtube.svg`, `netflix.svg`,
+  `generic-web.svg`…) viven en esta carpeta del repositorio y se
+  incrustan en el exe al compilar. Para cambiar uno en tiempo de
+  ejecución, deja tu versión en la carpeta `icons/` de la carpeta de
+  datos del programa (botón «Abrir carpeta de iconos» en `/setup`):
+  el de disco manda sobre el incrustado. Para quitar uno del exe,
+  bórralo de aquí y recompila.
+- Si el programa se compila y copias solo el `.exe`, no hace falta
+  copiar esta carpeta: los iconos viajan dentro.
 - Solo mete archivos de fuentes en las que confíes: el contenido del
   SVG se incrusta tal cual en las páginas que sirve el programa.
-- En el código no hay ningún icono hardcodeado: si un `.svg` está en
-  esta carpeta, existe; si no está, no existe. El cableado (qué
-  archivo corresponde a qué marca) lo hace el servidor al arrancar
-  emparejando el nombre del archivo con el nombre/URL del acceso.
+- El cableado (qué archivo corresponde a qué marca) lo hace el
+  servidor al arrancar emparejando el nombre del archivo con el
+  nombre/URL del acceso; en `/setup` puedes elegir la clave a mano.

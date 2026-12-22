@@ -1,3 +1,5 @@
+pub const APP_NAME: &str = "Rustmote";
+
 pub const DEFAULT_PORT: u16 = 48173;
 
 pub const MIN_PORT: u16 = 1024;

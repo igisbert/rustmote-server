@@ -129,6 +129,56 @@
     a { color: var(--accent); word-break: break-all; text-underline-offset: 3px; }
   }
 
+  .token-row {
+    display: flex;
+    gap: 8px;
+
+    input { flex: 1; min-width: 0; }
+  }
+
+  .show-token {
+    width: auto;
+    margin-top: 0;
+    padding-inline: 14px;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    flex: 0 0 auto;
+  }
+
+  .setup-actions {
+    display: grid;
+    gap: 8px;
+    margin-top: 22px;
+
+    a, button {
+      display: block;
+      width: 100%;
+      margin-top: 0;
+      padding: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      text-align: center;
+      text-decoration: none;
+      color: var(--strong);
+      background: transparent;
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+    }
+
+    a:hover, button:hover { border-color: var(--strong); background: var(--surface-2); }
+  }
+
+  .error-msg {
+    color: var(--danger-text);
+    border: 1px solid var(--danger-line);
+    background: var(--danger-bg);
+    border-radius: var(--radius);
+    padding: 12px 16px;
+  }
+
+  .back-link { color: var(--accent); text-underline-offset: 3px; }
+
   .gen-token, .copy-url {
     width: auto;
     margin-top: 8px;

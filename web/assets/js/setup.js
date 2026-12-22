@@ -70,6 +70,16 @@
     : "accesos";
   activateTab(initialTab);
 
+  // Mostrar/ocultar el token que se está escribiendo.
+  const showToken = document.getElementById("show-token");
+  showToken?.addEventListener("click", () => {
+    const input = document.getElementById("token");
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    showToken.textContent = show ? "Ocultar" : "Mostrar";
+    showToken.setAttribute("aria-pressed", String(show));
+  });
+
   // Token aleatorio: rellena el campo sin teclear nada.
   document.getElementById("gen-token")?.addEventListener("click", () => {
     const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789_-";
@@ -77,8 +87,30 @@
     crypto.getRandomValues(bytes);
     const input = document.getElementById("token");
     input.value = [...bytes].map(b => alphabet[b % alphabet.length]).join("");
+    input.type = "text";
+    if (showToken) {
+      showToken.textContent = "Ocultar";
+      showToken.setAttribute("aria-pressed", "true");
+    }
     input.focus();
     input.select();
+  });
+
+  // Autoarranque: switch standalone, aplica al instante vía el registro.
+  const autostart = document.getElementById("autostart");
+  autostart?.addEventListener("click", async () => {
+    const on = autostart.getAttribute("aria-checked") !== "true";
+    autostart.disabled = true;
+    try {
+      const r = await fetch("/setup/autostart", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ autostart: String(on) }),
+      });
+      if (!r.ok) throw new Error(r.status);
+      autostart.setAttribute("aria-checked", String(on));
+    } catch {}
+    autostart.disabled = false;
   });
 
   // Copiar la URL del QR al portapapeles (setup se sirve en loopback: contexto seguro).

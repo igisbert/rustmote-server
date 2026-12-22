@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use crate::constants::DEFAULT_PORT;
+use crate::constants::{APP_NAME, DEFAULT_PORT};
 use crate::state::App;
 
 #[derive(Deserialize, Serialize, Clone)]
@@ -37,7 +37,7 @@ fn default_true() -> bool {
     true
 }
 
-pub(crate) fn persist_config(app: &App) -> Result<(), String> {
+pub(crate) fn config_text(app: &App) -> Result<String, String> {
     let cfg = Config {
         token: app.token.lock().unwrap().clone(),
         port: app.port.lock().unwrap().clone(),
@@ -45,7 +45,14 @@ pub(crate) fn persist_config(app: &App) -> Result<(), String> {
         items: app.items.lock().unwrap().clone(),
         searches: app.searches.lock().unwrap().clone(),
     };
-    let text = toml::to_string(&cfg).map_err(|e| e.to_string())?;
+    toml::to_string(&cfg).map_err(|e| e.to_string())
+}
+
+pub(crate) fn persist_config(app: &App) -> Result<(), String> {
+    let text = config_text(app)?;
+    if let Some(parent) = app.config_path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
     std::fs::write(&app.config_path, text).map_err(|e| e.to_string())
 }
 pub(crate) fn default_searches() -> Vec<SearchTarget> {
@@ -87,15 +94,28 @@ pub(crate) fn default_items() -> Vec<Item> {
     ]
 }
 
-// The config file lives next to the .exe when there is one (so a released
-// exe keeps its settings beside it); during `cargo run` the project-root
-// config.toml is found via the working directory.
-pub(crate) fn load_config() -> (Config, PathBuf) {
-    let mut candidates: Vec<PathBuf> = Vec::new();
-    if let Some(exe) = std::env::current_exe()
+// Final install folder: %USERPROFILE%\Rustmote holds the released build's
+// config.toml and icons/. During development the project-root copies found
+// next to the exe / in the working directory still win over a fresh folder,
+// so `cargo run` keeps using the repo's config.toml.
+pub(crate) fn home_data_dir() -> Option<PathBuf> {
+    std::env::var_os("USERPROFILE")
+        .map(PathBuf::from)
+        .map(|home| home.join(APP_NAME))
+}
+
+fn exe_dir() -> Option<PathBuf> {
+    std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(|d| d.to_path_buf()))
-    {
+}
+
+pub(crate) fn load_config() -> (Config, PathBuf) {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Some(home) = home_data_dir() {
+        candidates.push(home.join("config.toml"));
+    }
+    if let Some(exe) = exe_dir() {
         candidates.push(exe.join("config.toml"));
     }
     if let Ok(cwd) = std::env::current_dir() {
@@ -107,9 +127,13 @@ pub(crate) fn load_config() -> (Config, PathBuf) {
             return (cfg, path.clone());
         }
     }
-    let path = candidates
-        .first()
-        .cloned()
+    // First run anywhere: create the install folder and keep settings there.
+    let path = home_data_dir()
+        .map(|home| {
+            let _ = std::fs::create_dir_all(&home);
+            home.join("config.toml")
+        })
+        .or_else(|| candidates.last().cloned())
         .unwrap_or_else(|| PathBuf::from("config.toml"));
     (
         Config {
@@ -121,6 +145,24 @@ pub(crate) fn load_config() -> (Config, PathBuf) {
         },
         path,
     )
+}
+
+// One resolver for the icons/ folder, shared by startup loading and the
+// /setup "open folder" button: the data dir's icons/ first, then the
+// exe's / cwd's icons/ (development), else the data dir's (to be created).
+pub(crate) fn resolve_icons_dir(data_dir: &Path) -> PathBuf {
+    let mut candidates = vec![data_dir.join("icons")];
+    if let Some(exe) = exe_dir() {
+        candidates.push(exe.join("icons"));
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        candidates.push(cwd.join("icons"));
+    }
+    candidates
+        .iter()
+        .find(|d| d.is_dir())
+        .cloned()
+        .unwrap_or_else(|| data_dir.join("icons"))
 }
 
 pub(crate) fn search_icon_item(s: &SearchTarget) -> Item {
