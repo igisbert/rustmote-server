@@ -57,25 +57,70 @@
   const sendFilesStatus = document.getElementById("send-files-status");
   const sendFilesResend = document.getElementById("send-files-resend");
   let currentSession = null;
+  let pendingFiles = [];
+  let sending = false;
 
   const fmtSize = n => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
 
+  const REMOVE_SVG = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+
+  function updateSendButton() {
+    const n = pendingFiles.length;
+    sendFilesBtn.disabled = sending || !n;
+    sendFilesBtn.textContent = n
+      ? `Enviar ${n} archivo${n === 1 ? "" : "s"} al móvil`
+      : "Enviar al móvil";
+  }
+
+  function syncInputFiles() {
+    const dt = new DataTransfer();
+    pendingFiles.forEach(f => dt.items.add(f));
+    sendFilesInput.files = dt.files;
+  }
+
   function renderSendList() {
-    document.getElementById("send-count").textContent =
-      sendFilesInput.files.length ? `${sendFilesInput.files.length} archivo(s) elegido(s)` : "";
-    sendFilesList.replaceChildren(...[...sendFilesInput.files].map(file => {
+    sendFilesList.replaceChildren(...pendingFiles.map((file, i) => {
       const li = document.createElement("li");
-      li.textContent = `${file.name} (${fmtSize(file.size)})`;
+      const name = document.createElement("span");
+      name.className = "send-name";
+      name.textContent = file.name;
+      const size = document.createElement("span");
+      size.className = "send-size";
+      size.textContent = fmtSize(file.size);
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "send-remove";
+      remove.disabled = sending;
+      remove.title = "Quitar de la lista";
+      remove.setAttribute("aria-label", `Quitar ${file.name} de la lista`);
+      remove.innerHTML = REMOVE_SVG;
+      remove.onclick = () => {
+        pendingFiles.splice(i, 1);
+        syncInputFiles();
+        renderSendList();
+      };
+      li.append(name, size, remove);
       return li;
     }));
+    updateSendButton();
   }
-  sendFilesInput?.addEventListener("change", renderSendList);
+
+  sendFilesInput?.addEventListener("change", () => {
+    pendingFiles = [...sendFilesInput.files];
+    renderSendList();
+  });
 
   const dropzone = document.getElementById("send-dropzone");
-  function setSendFiles(fileList) {
-    const dt = new DataTransfer();
-    [...fileList].forEach(f => dt.items.add(f));
-    sendFilesInput.files = dt.files;
+  function addSendFiles(fileList) {
+    const seen = new Set(pendingFiles.map(f => `${f.name}|${f.size}|${f.lastModified}`));
+    for (const f of fileList) {
+      const key = `${f.name}|${f.size}|${f.lastModified}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        pendingFiles.push(f);
+      }
+    }
+    syncInputFiles();
     renderSendList();
   }
   dropzone?.addEventListener("click", e => {
@@ -98,7 +143,7 @@
   dropzone?.addEventListener("drop", e => {
     e.preventDefault();
     dropzone.classList.remove("drag");
-    if (e.dataTransfer.files.length) setSendFiles(e.dataTransfer.files);
+    if (e.dataTransfer.files.length) addSendFiles(e.dataTransfer.files);
   });
 
   function setSendStatus(text) {
@@ -118,18 +163,19 @@
       setSendStatus(`Enviado: ${result.count} archivo(s) al móvil.`);
     } else {
       sendFilesResend.hidden = false;
-      setSendStatus("Subidos, pero ningún móvil está conectado ahora. Abre la app en el móvil y reenvía la oferta.");
+      setSendStatus("No se detecta ningún teléfono conectado. Abre la app en el móvil y vuelve a intentarlo.");
     }
   }
 
   sendFilesBtn?.addEventListener("click", async () => {
-    const files = [...sendFilesInput.files];
+    const files = [...pendingFiles];
     sendFilesResend.hidden = true;
     if (!files.length) {
       setSendStatus("Elige primero uno o varios archivos.");
       return;
     }
-    sendFilesBtn.disabled = true;
+    sending = true;
+    renderSendList();
     try {
       const created = await fetch("/api/files/send/sessions", { method: "POST" });
       if (!created.ok) throw new Error(created.status);
@@ -150,7 +196,8 @@
     } catch {
       setSendStatus("No se pudo enviar. ¿Sigue el servidor en marcha?");
     }
-    sendFilesBtn.disabled = false;
+    sending = false;
+    renderSendList();
   });
 
   sendFilesResend?.addEventListener("click", async () => {
@@ -159,7 +206,7 @@
     try {
       reportCommit(await commitSession(currentSession));
     } catch {
-      setSendStatus("No se pudo reenviar la oferta. La sesión caduca a los 10 minutos.");
+      setSendStatus("No se pudo reintentar. La sesión caduca a los 10 minutos.");
     }
     sendFilesResend.disabled = false;
   });
