@@ -29,6 +29,8 @@ pub(crate) struct Config {
     pub(crate) port: u16,
     #[serde(default = "default_true")]
     pub(crate) volume_sync: bool,
+    #[serde(default)]
+    pub(crate) tls_enabled: bool,
     pub(crate) items: Vec<Item>,
     #[serde(default = "default_searches")]
     pub(crate) searches: Vec<SearchTarget>,
@@ -42,6 +44,7 @@ pub(crate) fn config_text(app: &App) -> Result<String, String> {
         token: app.token.lock().unwrap().clone(),
         port: app.port.lock().unwrap().clone(),
         volume_sync: app.volume_sync.load(std::sync::atomic::Ordering::Relaxed),
+        tls_enabled: app.tls_enabled.load(std::sync::atomic::Ordering::Relaxed),
         items: app.items.lock().unwrap().clone(),
         searches: app.searches.lock().unwrap().clone(),
     };
@@ -140,6 +143,7 @@ pub(crate) fn load_config() -> (Config, PathBuf) {
             token: String::new(),
             port: DEFAULT_PORT,
             volume_sync: true,
+            tls_enabled: false,
             items: default_items(),
             searches: default_searches(),
         },

@@ -226,7 +226,7 @@
     activateTab(b.dataset.tab);
     history.replaceState(null, "", "#" + b.dataset.tab);
   }));
-  const initialTab = ["accesos", "buscadores", "sincronia", "archivos"].includes(location.hash.slice(1))
+  const initialTab = ["accesos", "buscadores", "sincronia", "archivos", "https"].includes(location.hash.slice(1))
     ? location.hash.slice(1)
     : "accesos";
   activateTab(initialTab);
@@ -272,6 +272,17 @@
       autostart.setAttribute("aria-checked", String(on));
     } catch {}
     autostart.disabled = false;
+  });
+
+  // Copiar el enlace de descarga del certificado CA (para pegarlo en el móvil).
+  const copyCaBtn = document.getElementById("copy-ca-url");
+  copyCaBtn?.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(copyCaBtn.dataset.url);
+      const original = copyCaBtn.textContent;
+      copyCaBtn.textContent = "¡Copiado!";
+      setTimeout(() => { copyCaBtn.textContent = original; }, 1500);
+    } catch {}
   });
 
   // Copiar la URL del QR al portapapeles (setup se sirve en loopback: contexto seguro).

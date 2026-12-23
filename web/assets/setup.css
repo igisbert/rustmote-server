@@ -175,6 +175,47 @@
     a { color: var(--accent); word-break: break-all; text-underline-offset: 3px; }
   }
 
+  .https-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--success);
+    background: var(--success-dim);
+    border: 1px solid color-mix(in srgb, var(--success) 45%, var(--line));
+    border-radius: var(--radius);
+  }
+
+  .ca-url {
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+
+  .ca-qr {
+    display: grid;
+    place-items: center;
+    margin-top: 14px;
+
+    svg {
+      width: 180px;
+      height: 180px;
+      display: block;
+      background: var(--strong);
+      border-radius: var(--radius-lg);
+      padding: 12px;
+    }
+  }
+
+  button.copy-ca {
+    width: auto;
+    margin-top: 0;
+    padding: 6px 10px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
   .token-row {
     display: flex;
     gap: 8px;

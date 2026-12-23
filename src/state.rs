@@ -1,13 +1,17 @@
 use std::{
     collections::HashMap,
     path::PathBuf,
-    sync::{Arc, Mutex, atomic::AtomicBool},
+    sync::{Arc, Mutex, atomic::{AtomicBool, AtomicU16}},
     time::SystemTime,
 };
 
 use crate::config::{Item, SearchTarget};
 use crate::constants::PLACEHOLDER_TOKEN_PREFIX;
 use crate::icons::CustomIcon;
+
+pub(crate) enum ControlCommand {
+    RefreshListeners,
+}
 
 pub(crate) struct App {
     // Mutable so the local setup page can add/edit/remove launchers live.
@@ -30,6 +34,13 @@ pub(crate) struct App {
     pub(crate) shutdown_at: Mutex<Option<SystemTime>>,
     // Polling de volumen activo, configurable en /setup sin reiniciar.
     pub(crate) volume_sync: Arc<AtomicBool>,
+    // HTTPS listener on (applied by restarting listeners via ControlCommand).
+    pub(crate) tls_enabled: Arc<AtomicBool>,
+    pub(crate) tls_port: u16,
+    // Port actually bound by the TLS listener (may differ from tls_port if
+    // the derived port was taken and the next free one was used).
+    pub(crate) tls_bound_port: AtomicU16,
+    pub(crate) control: tokio::sync::mpsc::UnboundedSender<ControlCommand>,
     pub(crate) http: reqwest::Client,
     pub(crate) events: tokio::sync::broadcast::Sender<&'static str>,
     // Dynamic messages (file offers) pushed to connected mobile clients.

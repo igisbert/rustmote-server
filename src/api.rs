@@ -14,7 +14,7 @@ const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 use axum::{
     Json,
     extract::{ConnectInfo, Query, State},
-    http::StatusCode,
+    http::{HeaderMap, StatusCode, header},
     response::{Html, IntoResponse, Redirect},
 };
 
@@ -34,7 +34,13 @@ pub(crate) async fn index(
     if !token_is_set(&a.token.lock().unwrap()) && addr.ip().is_loopback() {
         return Redirect::to("/setup").into_response();
     }
-    Html(include_str!("../web/index.html")).into_response()
+    let mut headers = HeaderMap::new();
+    headers.insert(header::CACHE_CONTROL, "no-store".parse().unwrap());
+    headers.insert(
+        header::CONTENT_SECURITY_POLICY,
+        "upgrade-insecure-requests".parse().unwrap(),
+    );
+    (headers, Html(include_str!("../web/index.html"))).into_response()
 }
 
 pub(crate) async fn items(

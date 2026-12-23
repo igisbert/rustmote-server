@@ -20,7 +20,7 @@ use crate::icons::{
     CustomIcon, html_escape, icon_is_allowed, icon_options_html, icon_svg, selected_icon_value,
 };
 use crate::presets::{PRESETS, SEARCH_PRESETS};
-use crate::state::{App, token_is_set};
+use crate::state::{App, ControlCommand, token_is_set};
 #[derive(Deserialize)]
 pub(crate) struct SetupForm {
     token: String,
@@ -311,7 +311,16 @@ fn qr_section(app: &App) -> String {
     let Ok(ip) = local_ip_address::local_ip() else {
         return String::new();
     };
-    let url = format!("http://{ip}:{}/?t={token}", app.bound_port);
+    let tls_on = app.tls_enabled.load(Ordering::Relaxed);
+    let (scheme, qr_port) = if tls_on {
+        (
+            "https",
+            app.tls_bound_port.load(Ordering::Relaxed),
+        )
+    } else {
+        ("http", app.bound_port)
+    };
+    let url = format!("{scheme}://{ip}:{qr_port}/?t={token}");
     let Ok(qr) = qrcode::QrCode::new(&url) else {
         return String::new();
     };
@@ -319,8 +328,16 @@ fn qr_section(app: &App) -> String {
         .render::<qrcode::render::unicode::Dense1x2>()
         .quiet_zone(true)
         .build();
+    let badge = if tls_on {
+        format!(
+            "<p><span class=\"https-badge\"><svg viewBox=\"0 0 24 24\" width=\"13\" height=\"13\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"3\" y=\"11\" width=\"18\" height=\"11\" rx=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/></svg>HTTPS activo · puerto {}</span></p>",
+            app.tls_bound_port.load(Ordering::Relaxed)
+        )
+    } else {
+        String::new()
+    };
     format!(
-        "<section class=\"qr\"><h2>QR para el móvil</h2><pre>{art}</pre>\
+        "<section class=\"qr\"><h2>QR para el móvil</h2>{badge}<pre>{art}</pre>\
          <p>En el móvil, en la misma Wi-Fi, abre:<br><a href=\"{url}\">{url}</a></p>\
          <button type=\"button\" class=\"copy-url\" id=\"copy-url\">Copiar enlace</button></section>"
     )
@@ -439,6 +456,7 @@ pub(crate) async fn setup_form(
         .replace("__REQUIRED__", required)
         .replace("__SERVER_INFO__", &server_info_section(&a))
         .replace("__QR__", &qr_section(&a))
+        .replace("__HTTPS_CONTENT__", &https_section(&a))
         .replace("__PORT__", &a.port.lock().unwrap().to_string())
         .replace(
             "__AUTOSTART_CHECKED__",
@@ -477,7 +495,14 @@ pub(crate) async fn setup_form(
         .replace("__CANCEL_SEARCH_EDIT__", &cancel_search_edit)
         .replace("__SEARCHES__", &searches_html(&a))
         .replace("__SEARCH_PRESETS__", &search_presets_html(&a));
-    Html(html).into_response()
+    (
+        [
+            (header::CACHE_CONTROL, "no-store"),
+            (header::CONTENT_SECURITY_POLICY, "upgrade-insecure-requests"),
+        ],
+        Html(html),
+    )
+        .into_response()
 }
 
 // Full styled page (same sheets as /setup) so a validation error does not
@@ -485,6 +510,10 @@ pub(crate) async fn setup_form(
 fn error_page(status: StatusCode, msg: &str) -> axum::response::Response {
     (
         status,
+        [
+            (header::CACHE_CONTROL, "no-store"),
+            (header::CONTENT_SECURITY_POLICY, "upgrade-insecure-requests"),
+        ],
         Html(format!(
             "<!doctype html><html lang=\"es\"><head><meta charset=\"utf-8\">\
              <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
@@ -790,6 +819,7 @@ pub(crate) async fn setup_save(
         token: token.clone(),
         port: form.port,
         volume_sync: a.volume_sync.load(Ordering::Relaxed),
+        tls_enabled: a.tls_enabled.load(Ordering::Relaxed),
         items: a.items.lock().unwrap().clone(),
         searches: a.searches.lock().unwrap().clone(),
     };
@@ -907,6 +937,142 @@ pub(crate) async fn autostart_set(
     match crate::autostart::set_enabled(form.autostart) {
         Ok(()) => StatusCode::OK.into_response(),
         Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+// ── HTTPS (optional local CA, generated in-app; HTTP always stays on) ──
+
+fn https_section(app: &App) -> String {
+    let status = crate::tls::tls_status(app);
+    let mut html = String::new();
+    if status.enabled && status.has_certs {
+        html.push_str(&format!(
+            "<p><strong>HTTPS activo</strong> en el puerto {}. HTTP sigue funcionando en el {}. Certificado válido para: {}.</p>",
+            status.bound_port,
+            app.bound_port,
+            html_escape(&status.covered_ips.join(", "))
+        ));
+        if !status.ip_covered {
+            html.push_str(&format!(
+                "<p class=\"note\">Ojo: la IP actual del PC es {} y no está en el certificado. Regenera el certificado del servidor (la CA no cambia; el móvil no tiene que reinstalar nada).</p>",
+                html_escape(&status.primary_ip)
+            ));
+        }
+        html.push_str(
+            "<form method=\"post\" action=\"/setup/https/regenerate\"><button type=\"submit\">Regenerar certificado del servidor</button></form>\
+             <form method=\"post\" action=\"/setup/https/deactivate\"><button type=\"submit\">Desactivar HTTPS</button></form>",
+        );
+    } else if status.enabled {
+        html.push_str(
+            "<p><strong>HTTPS marcado como activo, pero faltan los certificados.</strong> Pulsa «Activar HTTPS» para generarlos.</p>",
+        );
+        html.push_str(
+            "<form method=\"post\" action=\"/setup/https/activate\"><button type=\"submit\">Generar certificado y activar HTTPS</button></form>",
+        );
+    } else {
+        html.push_str(
+            "<p>Sin HTTPS, el navegador marca el mando como «No seguro» y no se puede instalar como aplicación (PWA). Al activar HTTPS se genera una autoridad local (CA) propia de este PC: solo hay que instalar su certificado una vez en el móvil. HTTP seguirá funcionando igual.</p>\
+             <form method=\"post\" action=\"/setup/https/activate\"><button type=\"submit\">Activar HTTPS</button></form>",
+        );
+    }
+    if status.has_certs {
+        let ca_url = format!(
+            "http://{}:{}/setup/https/ca.crt",
+            status.primary_ip, app.bound_port
+        );
+        let ca_qr = qrcode::QrCode::new(&ca_url)
+            .map(|qr| {
+                let svg = qr.render::<qrcode::render::svg::Color>().build();
+                let svg = svg.split_once("?>").map(|(_, rest)| rest).unwrap_or(&svg);
+                format!("<div class=\"ca-qr\">{svg}</div>")
+            })
+            .unwrap_or_default();
+        html.push_str(&format!(
+            "<p>En el móvil, abre este enlace para descargar e instalar el certificado:<br><code class=\"ca-url\">{}</code></p>\
+             <p><a href=\"/setup/https/ca.crt\" download>Descargar certificado CA (para el móvil)</a> · <button type=\"button\" id=\"copy-ca-url\" class=\"copy-ca\" data-url=\"{}\">Copiar enlace</button></p>\
+             {ca_qr}",
+            html_escape(&ca_url),
+            html_escape(&ca_url),
+        ));
+    }
+    html.push_str(
+        "<details><summary>Cómo instalar el certificado en el móvil</summary>\
+         <p><strong>Android:</strong> abre el enlace de descarga del certificado en el móvil con Chrome, tócalo y elige <em>Instalar certificado → CA</em> (nombre «Rustmote»). Si no se abre el instalador, descárgalo primero y ábrelo desde Descargas.</p>\
+         <p><strong>iPhone:</strong> abre el enlace en Safari y pulsa <em>Instalar</em> en el perfil que aparece; después ve a Ajustes → General → Información → <em>Confianza de certificados</em> y activa Rustmote. Luego Chrome/Safari ya no avisará.</p>\
+         <p>Después, abre el enlace HTTPS de la sección Conexión (el QR ya apunta a HTTPS) — sin avisos. En Firefox Android puede no confiar en la CA instalada: usa Chrome para este paso.</p>\
+         </details>",
+    );
+    html
+}
+
+pub(crate) async fn https_activate(
+    State(a): State<Arc<App>>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+) -> impl IntoResponse {
+    if !addr.ip().is_loopback() {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    if let Err(e) = crate::tls::ensure_certs(&a, false) {
+        return error_page(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            &format!("No se pudo generar el certificado: {e}"),
+        );
+    }
+    a.tls_enabled.store(true, Ordering::Relaxed);
+    match persist_config(&a) {
+        Ok(()) => {
+            let _ = a.control.send(ControlCommand::RefreshListeners);
+            Redirect::to("/setup#https").into_response()
+        }
+        Err(_) => {
+            a.tls_enabled.store(false, Ordering::Relaxed);
+            error_page(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "No se pudo guardar la configuración.",
+            )
+        }
+    }
+}
+
+pub(crate) async fn https_deactivate(
+    State(a): State<Arc<App>>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+) -> impl IntoResponse {
+    if !addr.ip().is_loopback() {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    a.tls_enabled.store(false, Ordering::Relaxed);
+    match persist_config(&a) {
+        Ok(()) => {
+            let _ = a.control.send(ControlCommand::RefreshListeners);
+            Redirect::to("/setup#https").into_response()
+        }
+        Err(_) => {
+            a.tls_enabled.store(true, Ordering::Relaxed);
+            error_page(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "No se pudo guardar la configuración.",
+            )
+        }
+    }
+}
+
+pub(crate) async fn https_regenerate(
+    State(a): State<Arc<App>>,
+    ConnectInfo(addr): ConnectInfo<SocketAddr>,
+) -> impl IntoResponse {
+    if !addr.ip().is_loopback() {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    match crate::tls::ensure_certs(&a, true) {
+        Ok(_) => {
+            let _ = a.control.send(ControlCommand::RefreshListeners);
+            Redirect::to("/setup#https").into_response()
+        }
+        Err(e) => error_page(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            &format!("No se pudo regenerar el certificado: {e}"),
+        ),
     }
 }
 

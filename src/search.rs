@@ -122,6 +122,12 @@ pub(crate) async fn fetch_youtube_results(
                 .and_then(|v| v.as_str())
                 .unwrap_or("")
                 .to_string();
+            // Never let an http:// thumbnail poison an HTTPS page (mixed content).
+            let thumbnail = thumbnail
+                .strip_prefix("http://")
+                .map(|rest| format!("https://{rest}"))
+                .or_else(|| thumbnail.strip_prefix("//").map(|rest| format!("https://{rest}")))
+                .unwrap_or(thumbnail);
             results.push(SearchResultItem {
                 title,
                 channel,

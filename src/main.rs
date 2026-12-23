@@ -15,7 +15,6 @@ use axum::{
     routing::{get, post},
 };
 use enigo::{Enigo, Settings};
-use tokio::sync::oneshot;
 
 mod api;
 mod audio;
@@ -32,6 +31,7 @@ mod screen;
 mod search;
 mod setup;
 mod state;
+mod tls;
 mod tray;
 mod web;
 
@@ -46,9 +46,9 @@ use icons::load_custom_icons;
 use input::ws;
 use screen::{screen_info, screen_stream};
 use setup::{
-    autostart_set, config_export, item_delete, item_move, item_quick, item_save, open_icons_dir,
-    pick_exe, search_delete, search_move, search_quick, search_save, setup_apps, setup_form,
-    setup_save, volume_sync_set,
+    autostart_set, config_export, https_activate, https_deactivate, https_regenerate,
+    item_delete, item_move, item_quick, item_save, open_icons_dir, pick_exe, search_delete,
+    search_move, search_quick, search_save, setup_apps, setup_form, setup_save, volume_sync_set,
 };
 use state::App;
 
@@ -79,6 +79,8 @@ async fn main() {
     }
     let (events, _) = tokio::sync::broadcast::channel(EVENTS_CHANNEL_CAPACITY);
     let (file_offers, _) = tokio::sync::broadcast::channel(16);
+    let (control_tx, mut control_rx) = tokio::sync::mpsc::unbounded_channel::<state::ControlCommand>();
+    let tls_port = tls::tls_port_for(port);
     let app = Arc::new(App {
         items: Mutex::new(cfg.items),
         searches: Mutex::new(cfg.searches),
@@ -92,6 +94,10 @@ async fn main() {
         drag_held: Mutex::new(false),
         shutdown_at: Mutex::new(None),
         volume_sync: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(cfg.volume_sync)),
+        tls_enabled: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(cfg.tls_enabled)),
+        tls_port,
+        tls_bound_port: std::sync::atomic::AtomicU16::new(tls_port),
+        control: control_tx,
         http: reqwest::Client::new(),
         events,
         file_offers,
@@ -117,74 +123,128 @@ async fn main() {
     let mut server = Some(start_server(app.clone(), port));
     server_running.store(true, Ordering::Relaxed);
 
-    while let Some(cmd) = tray_rx.recv().await {
-        match cmd {
-            tray::TrayCommand::OpenSetup => {
-                if server.is_none() {
+    loop {
+        tokio::select! {
+            maybe_cmd = tray_rx.recv() => {
+                let Some(cmd) = maybe_cmd else { break };
+                match cmd {
+                    tray::TrayCommand::OpenSetup => {
+                        if server.is_none() {
+                            server = Some(start_server(app.clone(), port));
+                            server_running.store(true, Ordering::Relaxed);
+                        }
+                        let _ = open::that(format!("http://127.0.0.1:{port}/setup"));
+                    }
+                    tray::TrayCommand::OpenFiles => {
+                        if server.is_none() {
+                            server = Some(start_server(app.clone(), port));
+                            server_running.store(true, Ordering::Relaxed);
+                        }
+                        let _ = open::that(format!("http://127.0.0.1:{port}/setup#archivos"));
+                    }
+                    tray::TrayCommand::ToggleServer => {
+                        if let Some(handle) = server.take() {
+                            stop_server(handle).await;
+                            server_running.store(false, Ordering::Relaxed);
+                        } else {
+                            server = Some(start_server(app.clone(), port));
+                            server_running.store(true, Ordering::Relaxed);
+                        }
+                    }
+                    tray::TrayCommand::Exit => {
+                        if let Some(handle) = server.take() {
+                            stop_server(handle).await;
+                        }
+                        server_running.store(false, Ordering::Relaxed);
+                        break;
+                    }
+                }
+            }
+            ctrl = control_rx.recv() => {
+                // In-process listener refresh (HTTPS on/off/regenerate):
+                // only meaningful while the server is meant to be running.
+                if matches!(ctrl, Some(state::ControlCommand::RefreshListeners)) && server.is_some() {
+                    if let Some(handle) = server.take() {
+                        stop_server(handle).await;
+                    }
                     server = Some(start_server(app.clone(), port));
                     server_running.store(true, Ordering::Relaxed);
                 }
-                let _ = open::that(format!("http://127.0.0.1:{port}/setup"));
-            }
-            tray::TrayCommand::OpenFiles => {
-                if server.is_none() {
-                    server = Some(start_server(app.clone(), port));
-                    server_running.store(true, Ordering::Relaxed);
-                }
-                let _ = open::that(format!("http://127.0.0.1:{port}/setup#archivos"));
-            }
-            tray::TrayCommand::ToggleServer => {
-                if let Some(handle) = server.take() {
-                    stop_server(handle).await;
-                    server_running.store(false, Ordering::Relaxed);
-                } else {
-                    server = Some(start_server(app.clone(), port));
-                    server_running.store(true, Ordering::Relaxed);
-                }
-            }
-            tray::TrayCommand::Exit => {
-                if let Some(handle) = server.take() {
-                    stop_server(handle).await;
-                }
-                server_running.store(false, Ordering::Relaxed);
-                break;
             }
         }
     }
 }
 
-type ServerHandle = (
-    oneshot::Sender<()>,
-    tokio::task::JoinHandle<std::io::Result<()>>,
-);
+struct ServerHandle {
+    shutdown: tokio::sync::watch::Sender<bool>,
+    tasks: Vec<tokio::task::JoinHandle<std::io::Result<()>>>,
+}
 
 fn start_server(app: Arc<App>, port: u16) -> ServerHandle {
-    let (shutdown_tx, shutdown_rx) = oneshot::channel::<()>();
-    let router = build_router(app);
-    let handle = tokio::spawn(async move {
+    let (shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);
+    let router = build_router(app.clone());
+
+    let mut rx_http = shutdown_rx.clone();
+    let http_router = router.clone();
+    let mut tasks = vec![tokio::spawn(async move {
         let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
         axum::serve(
             listener,
-            router.into_make_service_with_connect_info::<SocketAddr>(),
+            http_router.into_make_service_with_connect_info::<SocketAddr>(),
         )
         .with_graceful_shutdown(async move {
-            let _ = shutdown_rx.await;
+            let _ = rx_http.wait_for(|v| *v).await;
         })
         .await
-    });
-    (shutdown_tx, handle)
+    })];
+
+    if app.tls_enabled.load(Ordering::Relaxed) {
+        if tls::ensure_certs(&app, false).is_ok() && tls::has_certs(&app) {
+          if let Some(tls_port) = tls::find_tls_port(app.tls_port) {
+            app.tls_bound_port.store(tls_port, Ordering::Relaxed);
+            let (cert, key) = tls::cert_paths(&app);
+            let mut rx_tls = shutdown_rx.clone();
+            tasks.push(tokio::spawn(async move {
+                let config =
+                    axum_server::tls_rustls::RustlsConfig::from_pem_file(cert, key)
+                        .await
+                        .map_err(std::io::Error::other)?;
+                let shutdown_handle = axum_server::Handle::new();
+                let server = axum_server::bind_rustls(
+                    SocketAddr::from(([0, 0, 0, 0], tls_port)),
+                    config,
+                )
+                .handle(shutdown_handle.clone());
+                tokio::spawn(async move {
+                    let _ = rx_tls.wait_for(|v| *v).await;
+                    shutdown_handle
+                        .graceful_shutdown(Some(std::time::Duration::from_secs(3)));
+                });
+                server
+                    .serve(router.into_make_service_with_connect_info::<SocketAddr>())
+                    .await
+            }));
+          }
+        }
+    }
+
+    ServerHandle {
+        shutdown: shutdown_tx,
+        tasks,
+    }
 }
 
 async fn stop_server(handle: ServerHandle) {
-    let _ = handle.0.send(());
-    let mut join = handle.1;
-    // Graceful shutdown waits on open streams (e.g. screen MJPEG); do not
-    // let a toggle from the tray hang forever on one.
-    if tokio::time::timeout(std::time::Duration::from_secs(3), &mut join)
-        .await
-        .is_err()
-    {
-        join.abort();
+    let _ = handle.shutdown.send(true);
+    for mut join in handle.tasks {
+        // Graceful shutdown waits on open streams (e.g. screen MJPEG); do
+        // not let a toggle from the tray hang forever on one.
+        if tokio::time::timeout(std::time::Duration::from_secs(3), &mut join)
+            .await
+            .is_err()
+        {
+            join.abort();
+        }
     }
 }
 
@@ -196,6 +256,10 @@ fn build_router(app: Arc<App>) -> Router {
         .route("/setup/autostart", post(autostart_set))
         .route("/setup/export", get(config_export))
         .route("/setup/open-icons", post(open_icons_dir))
+        .route("/setup/https/activate", post(https_activate))
+        .route("/setup/https/deactivate", post(https_deactivate))
+        .route("/setup/https/regenerate", post(https_regenerate))
+        .route("/setup/https/ca.crt", get(tls::ca_download))
         .route("/setup/item", post(item_save))
         .route("/setup/item/delete", post(item_delete))
         .route("/setup/item/quick", post(item_quick))
