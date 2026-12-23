@@ -1,15 +1,73 @@
 import { token, send } from "./connection.js";
 
-// ── Resolución: segmentado de botones (sin popup nativo) ──
-const resBtns = [...document.querySelectorAll("[data-res]")];
+// ── Resolución: opciones relativas al monitor real (sin popup nativo) ──
+const resGroup = document.getElementById("scr-res-group");
+let resBtns = [];
 let scrResValue = "1920";
 function setResValue(value) {
   scrResValue = value;
   resBtns.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.res === value)));
 }
-const savedRes = localStorage.getItem("mando_scr_res");
-if (savedRes !== null && resBtns.some(b => b.dataset.res === savedRes)) {
-  setResValue(savedRes);
+
+function buildResOptions(options) {
+  resGroup.replaceChildren();
+  resBtns = options.map(opt => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.dataset.res = String(opt.value);
+    btn.textContent = opt.label;
+    if (opt.title) {
+      btn.title = opt.title;
+      btn.setAttribute("aria-label", opt.title);
+    }
+    btn.onclick = () => {
+      setResValue(btn.dataset.res);
+      localStorage.setItem("mando_scr_res", scrResValue);
+      syncScreenStream(true);
+    };
+    resGroup.append(btn);
+    return btn;
+  });
+  const savedRes = localStorage.getItem("mando_scr_res");
+  if (savedRes !== null && resBtns.some(b => b.dataset.res === savedRes)) {
+    setResValue(savedRes);
+  } else {
+    // Default: the widest option that stays at or below 1920px wide.
+    const chosen = [...options].reverse().find(o => o.width <= 1920) ?? options[0];
+    setResValue(String(chosen.value));
+  }
+}
+
+function fallbackResOptions() {
+  return [
+    { value: 1280, width: 1280, label: "1280×720" },
+    { value: 1920, width: 1920, label: "1920×1080" },
+    { value: 0, width: 99999, label: "Nativa", title: "Resolución nativa" },
+  ];
+}
+
+async function loadResOptions() {
+  try {
+    const r = await fetch(`/api/screen-info?t=${encodeURIComponent(token || "")}`);
+    if (!r.ok) throw new Error(r.status);
+    const { width: W, height: H } = await r.json();
+    if (!W || !H) throw new Error("bad screen-info");
+    const byWidth = new Map();
+    for (const scale of [0.5, 0.75, 1]) {
+      const w = Math.max(640, Math.round(W * scale));
+      const h = Math.max(1, Math.round(H * w / W));
+      byWidth.set(w, {
+        value: scale === 1 ? 0 : w,
+        width: w,
+        label: `${w}×${h}`,
+        title: scale === 1 ? `Nativa (${W}×${H})` : `${Math.round(scale * 100)}% de la nativa (${w}×${h})`,
+      });
+    }
+    buildResOptions([...byWidth.values()].sort((a, b) => a.width - b.width));
+  } catch {
+    buildResOptions(fallbackResOptions());
+  }
+  syncScreenStream(true);
 }
 
 export function syncScreenStream(forceRestart = false) {
@@ -27,13 +85,7 @@ export function syncScreenStream(forceRestart = false) {
   }
 }
 
-resBtns.forEach(btn => {
-  btn.onclick = () => {
-    setResValue(btn.dataset.res);
-    localStorage.setItem("mando_scr_res", scrResValue);
-    syncScreenStream(true);
-  };
-});
+loadResOptions();
 
 // ── Pantalla (zoom, arrastre y tap = clic) ──
 const scrView = document.getElementById("scr-view");

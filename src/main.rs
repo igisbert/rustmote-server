@@ -43,7 +43,7 @@ use config::{load_config, resolve_icons_dir};
 use constants::EVENTS_CHANNEL_CAPACITY;
 use icons::load_custom_icons;
 use input::ws;
-use screen::screen_stream;
+use screen::{screen_info, screen_stream};
 use setup::{
     autostart_set, config_export, item_delete, item_move, item_quick, item_save, open_icons_dir,
     pick_exe, search_delete, search_move, search_quick, search_save, setup_apps, setup_form,
@@ -197,6 +197,7 @@ fn build_router(app: Arc<App>) -> Router {
         .route("/api/searches", get(searches_list))
         .route("/api/search", get(search_exec))
         .route("/api/screen", get(screen_stream))
+        .route("/api/screen-info", get(screen_info))
         .route("/api/audio", get(audio_state))
         .route("/api/audio/default", post(audio_set_default))
         .route("/api/audio/volume", post(audio_set_volume))

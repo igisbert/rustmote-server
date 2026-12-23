@@ -1,6 +1,7 @@
 use std::{collections::HashMap, sync::Arc};
 
 use axum::{
+    Json,
     body::{Body, Bytes},
     extract::{Query, State},
     http::{StatusCode, header},
@@ -15,6 +16,27 @@ pub(crate) fn primary_monitor() -> Option<xcap::Monitor> {
         .find(|m| m.is_primary().unwrap_or(false))
         .cloned()
         .or_else(|| all.into_iter().next())
+}
+
+// Real primary-monitor size, so the client can offer resolution presets
+// relative to it instead of fixed widths that may upscale or duplicate.
+pub(crate) async fn screen_info(
+    State(a): State<Arc<App>>,
+    Query(q): Query<HashMap<String, String>>,
+) -> impl IntoResponse {
+    if !ok(&a, &q) {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
+    match primary_monitor() {
+        Some(mon) => {
+            let (width, height) = (mon.width().unwrap_or(0), mon.height().unwrap_or(0));
+            if width == 0 || height == 0 {
+                return StatusCode::SERVICE_UNAVAILABLE.into_response();
+            }
+            Json(serde_json::json!({ "width": width, "height": height })).into_response()
+        }
+        None => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
 }
 
 pub(crate) async fn screen_stream(

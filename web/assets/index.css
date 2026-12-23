@@ -558,6 +558,11 @@
 
     .scr-res-group { margin-left: auto; }
 
+    .seg button {
+      font-size: 11px;
+      padding: 6px 8px;
+    }
+
     #scr-rclick.armed {
       border-color: var(--accent);
       background: var(--accent-dim);
