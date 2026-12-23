@@ -549,34 +549,19 @@
     gap: 6px;
     align-items: center;
 
-    button, select {
+    button {
       min-height: 40px;
       padding: 6px 10px;
       font-size: 13px;
       font-weight: 600;
     }
 
-    select {
-      background: var(--surface-2);
-      color: var(--strong);
-      border: 1px solid var(--line);
-      border-radius: var(--radius);
-      font-family: inherit;
-    }
+    .scr-res-group { margin-left: auto; }
 
     #scr-rclick.armed {
       border-color: var(--accent);
       background: var(--accent-dim);
       color: var(--strong);
-    }
-
-    .scr-zoom-label {
-      margin-left: auto;
-      font-size: 12px;
-      color: var(--muted);
-      font-variant-numeric: tabular-nums;
-      min-width: 38px;
-      text-align: right;
     }
   }
 

@@ -1,10 +1,15 @@
 import { token, send } from "./connection.js";
 
-// ── Pestañas ──
-const scrRes = document.getElementById("scr-res");
+// ── Resolución: segmentado de botones (sin popup nativo) ──
+const resBtns = [...document.querySelectorAll("[data-res]")];
+let scrResValue = "1920";
+function setResValue(value) {
+  scrResValue = value;
+  resBtns.forEach(b => b.setAttribute("aria-pressed", String(b.dataset.res === value)));
+}
 const savedRes = localStorage.getItem("mando_scr_res");
-if (savedRes !== null && [...scrRes.options].some(o => o.value === savedRes)) {
-  scrRes.value = savedRes;
+if (savedRes !== null && resBtns.some(b => b.dataset.res === savedRes)) {
+  setResValue(savedRes);
 }
 
 export function syncScreenStream(forceRestart = false) {
@@ -13,7 +18,7 @@ export function syncScreenStream(forceRestart = false) {
   const img = document.getElementById("scr-img");
   if (onScreen && visible) {
     if (forceRestart || !img.getAttribute("src")) {
-      img.src = `/api/screen?t=${encodeURIComponent(token || "")}&w=${encodeURIComponent(scrRes.value)}&_=${Date.now()}`;
+      img.src = `/api/screen?t=${encodeURIComponent(token || "")}&w=${encodeURIComponent(scrResValue)}&_=${Date.now()}`;
       hideScrError();
     }
   } else if (img.getAttribute("src")) {
@@ -22,15 +27,17 @@ export function syncScreenStream(forceRestart = false) {
   }
 }
 
-scrRes.onchange = () => {
-  localStorage.setItem("mando_scr_res", scrRes.value);
-  syncScreenStream(true);
-};
+resBtns.forEach(btn => {
+  btn.onclick = () => {
+    setResValue(btn.dataset.res);
+    localStorage.setItem("mando_scr_res", scrResValue);
+    syncScreenStream(true);
+  };
+});
 
 // ── Pantalla (zoom, arrastre y tap = clic) ──
 const scrView = document.getElementById("scr-view");
 const scrImg = document.getElementById("scr-img");
-const scrZLabel = document.getElementById("scr-zlabel");
 const scrRClick = document.getElementById("scr-rclick");
 let scrScale = 1, scrX = 0, scrY = 0, scrNextRight = false;
 
@@ -78,7 +85,6 @@ function applyScrTransform() {
   scrImg.style.width = bw + "px";
   scrImg.style.height = bh + "px";
   scrImg.style.transform = `translate(${scrX}px, ${scrY}px) scale(${scrScale})`;
-  scrZLabel.textContent = scrScale.toFixed(1) + "×";
 }
 
 export function fitScreen() {
@@ -100,9 +106,6 @@ function zoomAround(newScale, cx, cy) {
 scrImg.onload = () => { if (scrScale === 1) fitScreen(); };
 window.addEventListener("resize", () => { if (scrScale === 1) fitScreen(); else applyScrTransform(); });
 
-document.getElementById("scr-zin").onclick = () => zoomAround(scrScale * 1.4, scrView.clientWidth / 2, scrView.clientHeight / 2);
-document.getElementById("scr-zout").onclick = () => zoomAround(scrScale / 1.4, scrView.clientWidth / 2, scrView.clientHeight / 2);
-document.getElementById("scr-zreset").onclick = fitScreen;
 scrRClick.onclick = () => {
   scrNextRight = !scrNextRight;
   scrRClick.classList.toggle("armed", scrNextRight);

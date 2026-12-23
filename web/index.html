@@ -39,7 +39,7 @@
       </div>
 
       <div class="clicks-row">
-        <button id="precise-toggle" aria-pressed="false">Precisión</button>
+        <button id="precise-toggle" aria-pressed="false" aria-label="Bajar sensibilidad" title="Bajar sensibilidad">Bajar sensibilidad</button>
       </div>
     </section>
 
@@ -82,16 +82,12 @@
     <!-- Pantalla: stream en directo con zoom, arrastre y tap = clic -->
     <section class="screen" id="screen-pantalla" aria-label="Pantalla">
       <div class="scr-bar">
-        <button type="button" id="scr-zout" aria-label="Alejar">−</button>
-        <button type="button" id="scr-zreset">1×</button>
-        <button type="button" id="scr-zin" aria-label="Acercar">+</button>
         <button type="button" id="scr-rclick">Clic dcho.</button>
-        <select id="scr-res" aria-label="Resolución">
-          <option value="1280">720p</option>
-          <option value="1920" selected>1080p</option>
-          <option value="0">Nativa</option>
-        </select>
-        <span class="scr-zoom-label" id="scr-zlabel">1.0×</span>
+        <div class="seg scr-res-group" role="group" aria-label="Resolución">
+          <button type="button" data-res="1280" aria-pressed="false">720p</button>
+          <button type="button" data-res="1920" aria-pressed="true">1080p</button>
+          <button type="button" data-res="0" aria-pressed="false">Nativa</button>
+        </div>
       </div>
       <div id="scr-view">
         <img id="scr-img" alt="Pantalla del PC" draggable="false">
