@@ -126,7 +126,7 @@ fn items_html(app: &App) -> String {
             let up_dis = if i == 0 { " disabled" } else { "" };
             let down_dis = if i + 1 >= total { " disabled" } else { "" };
             format!(
-                "<div class=\"item-row\"><div><strong>{} {}</strong><span class=\"meta\">{kind}: {}</span></div>\
+                "<div class=\"item-row\"><div class=\"item-info\"><strong>{} {}</strong><span class=\"meta\">{kind}: {}</span></div>\
                  <div class=\"item-actions\"><a href=\"/setup?edit={i}#acceso-form\">Editar</a>\
                  <form method=\"post\" action=\"/setup/item/move\" class=\"move-form\">\
                  <input type=\"hidden\" name=\"index\" value=\"{i}\">\
@@ -243,7 +243,7 @@ fn searches_html(app: &App) -> String {
             let up_dis = if i == 0 { " disabled" } else { "" };
             let down_dis = if i + 1 >= total { " disabled" } else { "" };
             format!(
-                "<div class=\"item-row\"><div><strong>{} {}</strong><span class=\"meta\">{mode}: {}</span></div>\
+                "<div class=\"item-row\"><div class=\"item-info\"><strong>{} {}</strong><span class=\"meta\">{mode}: {}</span></div>\
                  <div class=\"item-actions\"><a href=\"/setup?editsearch={i}#buscador-form\">Editar</a>\
                  <form method=\"post\" action=\"/setup/search/move\" class=\"move-form\">\
                  <input type=\"hidden\" name=\"index\" value=\"{i}\">\

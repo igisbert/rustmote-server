@@ -223,13 +223,14 @@
   /* ── Accesos (panel derecho) ── */
   .apps-grid {
     display: grid;
-    grid-template-columns: minmax(240px, 3fr) minmax(0, 7fr);
+    grid-template-columns: minmax(300px, 3fr) minmax(0, 7fr);
     gap: 36px;
     align-items: start;
   }
 
   .item-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
@@ -242,19 +243,28 @@
 
     &:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
 
+    .item-info {
+      flex: 1 1 150px;
+      min-width: 0;
+
+      strong { overflow-wrap: anywhere; }
+    }
+
     .meta {
       display: block;
       color: var(--muted);
       font-size: 12px;
-      word-break: break-all;
+      overflow-wrap: anywhere;
       margin-top: 2px;
     }
 
     .item-actions {
       display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
       gap: 8px;
       align-items: center;
-      flex: 0 0 auto;
+      flex: 0 1 auto;
 
       a, button {
         width: auto;
@@ -544,7 +554,7 @@
     &:disabled { opacity: .45; }
   }
 
-  @media (max-width: 1150px) {
+  @media (max-width: 1350px) {
     .apps-grid { grid-template-columns: 1fr; }
   }
 
