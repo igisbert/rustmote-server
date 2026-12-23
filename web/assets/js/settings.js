@@ -154,6 +154,9 @@ bindSwitch("set-vibrate", "mando_vibrate", false, () => {});
 bindSwitch("set-sound", "mando_sound", false, () => {});
 bindSwitch("set-wakelock", "mando_wakelock", false, applyWakeLock);
 bindSwitch("set-scrollstrip", "mando_scrollstrip", true, applyScrollStrip);
+bindSwitch("set-filebtn", "mando_filebtn", true, visible => {
+  document.getElementById("file-btn").hidden = !visible;
+});
 
 // Sin soporte de la API, el interruptor se deshabilita en vez de mentir
 if (!("vibrate" in navigator)) {

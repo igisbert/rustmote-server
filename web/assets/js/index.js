@@ -1,3 +1,4 @@
+import { token } from "./connection.js";
 import { syncScreenStream, fitScreen } from "./screen.js";
 import "./settings.js";
 import { loadAudio, loadBluetooth } from "./media.js";
@@ -21,3 +22,31 @@ document.querySelectorAll(".nav-btn").forEach(b =>
     if (b.dataset.target === "energia") loadSchedule();
   });
 document.addEventListener("visibilitychange", () => syncScreenStream());
+
+// ── Enviar ficheros al PC (uno por petición, en orden) ──
+const fileBtn = document.getElementById("file-btn");
+const fileInput = document.getElementById("file-input");
+fileBtn.onclick = () => fileInput.click();
+fileInput.onchange = async () => {
+  const files = [...fileInput.files];
+  fileInput.value = "";
+  if (!files.length) return;
+  fileBtn.disabled = true;
+  fileBtn.dataset.state = "sending";
+  let failed = 0;
+  for (const file of files) {
+    try {
+      const r = await fetch(`/api/files/receive?t=${encodeURIComponent(token || "")}`, {
+        method: "POST",
+        headers: { "X-Filename": encodeURIComponent(file.name) },
+        body: file,
+      });
+      if (!r.ok) throw new Error(r.status);
+    } catch {
+      failed++;
+    }
+  }
+  fileBtn.disabled = false;
+  fileBtn.dataset.state = failed ? "error" : "ok";
+  setTimeout(() => { fileBtn.dataset.state = ""; }, 1600);
+};

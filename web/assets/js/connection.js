@@ -1,6 +1,14 @@
 export const token = new URLSearchParams(location.search).get("t");
 const proto = location.protocol === "https:" ? "wss" : "ws";
 const statusEl = document.getElementById("status");
+const statusText = document.getElementById("status-text");
+
+function setStatus(state, text) {
+  statusEl.dataset.state = state;
+  statusText.textContent = text;
+  statusEl.setAttribute("aria-label", text);
+  statusEl.title = text;
+}
 let ws;
 const syncHandlers = [];
 const btHandlers = [];
@@ -51,13 +59,11 @@ function startPing() {
 
 function connect() {
   clearTimeout(retryTimer);
-  statusEl.textContent = "conectando…";
-  statusEl.className = "";
+  setStatus("connecting", "Conectando…");
   ws = new WebSocket(`${proto}://${location.host}/ws?t=${token}`);
   ws.onopen = () => {
     retryDelay = 1000;
-    statusEl.textContent = "conectado";
-    statusEl.className = "on";
+    setStatus("on", "Conectado");
     startPing();
     // Al (re)conectar, refrescar items/buscadores/bluetooth: los eventos
     // emitidos mientras el móvil estaba dormido/desconectado se han perdido,
@@ -75,8 +81,7 @@ function connect() {
   };
   ws.onclose = () => {
     stopPing();
-    statusEl.textContent = "sin conexión, reintentando";
-    statusEl.className = "";
+    setStatus("off", "Sin conexión, reintentando");
     retryTimer = setTimeout(connect, retryDelay);
     retryDelay = Math.min(30000, retryDelay * 2);
   };

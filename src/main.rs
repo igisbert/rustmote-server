@@ -23,6 +23,7 @@ mod autostart;
 mod bluetooth;
 mod config;
 mod constants;
+mod files;
 mod icons;
 mod input;
 mod presets;
@@ -198,6 +199,7 @@ fn build_router(app: Arc<App>) -> Router {
         .route("/api/search", get(search_exec))
         .route("/api/screen", get(screen_stream))
         .route("/api/screen-info", get(screen_info))
+        .route("/api/files/receive", post(files::receive_file))
         .route("/api/audio", get(audio_state))
         .route("/api/audio/default", post(audio_set_default))
         .route("/api/audio/volume", post(audio_set_volume))

@@ -13,7 +13,14 @@
 <body>
   <header>
     <button type="button" id="menu-btn" aria-haspopup="dialog" aria-expanded="false" aria-label="Ajustes" title="Ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg></button>
-    <span id="status">conectando…</span>
+    <div id="status" data-state="connecting" role="status" aria-label="Conectando…" title="Conectando…">
+      <span class="status-spin i-spin" aria-hidden="true"></span>
+      <svg class="i-check" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+      <svg class="i-x" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      <span class="sr-only" id="status-text" aria-hidden="true">Conectando…</span>
+    </div>
+    <button type="button" id="file-btn" data-state="" aria-label="Enviar ficheros al PC" title="Enviar ficheros al PC"><svg class="i-upload" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg><span class="status-spin i-spin" aria-hidden="true"></span><svg class="i-ok" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><svg class="i-err" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+    <input type="file" id="file-input" multiple hidden>
   </header>
 
   <main>
@@ -202,6 +209,7 @@
     <div class="setting-row"><label for="set-vibrate">Vibración</label><button type="button" class="switch" id="set-vibrate" role="switch" aria-checked="false" aria-label="Vibración al pulsar botones"></button></div>
     <div class="setting-row"><label for="set-sound">Sonido</label><button type="button" class="switch" id="set-sound" role="switch" aria-checked="false" aria-label="Sonido al pulsar botones"></button></div>
     <div class="setting-row"><label for="set-wakelock">Pantalla despierta</label><button type="button" class="switch" id="set-wakelock" role="switch" aria-checked="false" aria-label="Mantener la pantalla despierta"></button></div>
+    <div class="setting-row"><label for="set-filebtn">Botón de enviar ficheros</label><button type="button" class="switch" id="set-filebtn" role="switch" aria-checked="true" aria-label="Mostrar el botón de enviar ficheros"></button></div>
 
     <h3>Ratón</h3>
     <div class="setting-row"><label for="set-sens">Sensibilidad</label><span class="sens-controls"><input type="range" id="set-sens" min="1" max="3" step="0.1" value="1.8"><output id="sens-value" for="set-sens">1.8×</output></span></div>
