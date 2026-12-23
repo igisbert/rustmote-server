@@ -46,6 +46,8 @@ Source: "rustmote.ico"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
 Name: "{autoprograms}\Rustmote"; Filename: "{app}\rustmote.exe"; IconFilename: "{app}\rustmote.ico"
 Name: "{autodesktop}\Rustmote"; Filename: "{app}\rustmote.exe"; IconFilename: "{app}\rustmote.ico"; Tasks: desktopicon
+; Explorer "Send to" entry: one file per invocation, packs go via the Server page
+Name: "{sendto}\Rustmote"; Filename: "{app}\rustmote.exe"; IconFilename: "{app}\rustmote.ico"; Parameters: "--send ""%1"""
 
 [Run]
 Filename: "{app}\rustmote.exe"; Description: "Iniciar Rustmote"; \

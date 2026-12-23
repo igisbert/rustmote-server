@@ -18,6 +18,12 @@ use axum::{
 };
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio_stream::{StreamExt, wrappers::ReceiverStream};
+use windows::{
+    Win32::UI::WindowsAndMessaging::{
+        MB_ICONERROR, MB_ICONINFORMATION, MB_OK, MESSAGEBOX_STYLE, MessageBoxW,
+    },
+    core::PCWSTR,
+};
 
 use crate::state::{App, ok};
 
@@ -345,6 +351,197 @@ pub(crate) async fn send_file_download(
         .into_response()
 }
 
+// ── Explorer "Send to" mode: rustmote.exe --send <file> ──
+// Runs as a thin client against the already-running tray server (starting
+// it first if needed), uploads the single file as a one-file session and
+// commits it. One invocation = one file; packs go through the Server page.
+
+fn notify(text: &str, error: bool) {
+    let wide: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+    let style: MESSAGEBOX_STYLE = if error {
+        MB_OK | MB_ICONERROR
+    } else {
+        MB_OK | MB_ICONINFORMATION
+    };
+    unsafe {
+        let _ = MessageBoxW(
+            None,
+            PCWSTR(wide.as_ptr()),
+            windows::core::w!("Rustmote"),
+            style,
+        );
+    }
+}
+
+fn decode_chunked(bytes: &[u8]) -> Vec<u8> {
+    let mut out = Vec::new();
+    let mut pos = 0;
+    while pos < bytes.len() {
+        let Some(line_end) = bytes[pos..].windows(2).position(|w| w == b"\r\n") else {
+            break;
+        };
+        let line = String::from_utf8_lossy(&bytes[pos..pos + line_end]).trim().to_string();
+        let Ok(size) = usize::from_str_radix(&line, 16) else {
+            break;
+        };
+        if size == 0 {
+            break;
+        }
+        let start = pos + line_end + 2;
+        let end = (start + size).min(bytes.len());
+        out.extend_from_slice(&bytes[start..end]);
+        pos = end + 2;
+    }
+    out
+}
+
+async fn http_post(
+    port: u16,
+    path: &str,
+    filename: Option<&str>,
+    file: Option<&Path>,
+) -> Result<(u16, String), String> {
+    use tokio::net::TcpStream;
+    let mut stream = TcpStream::connect(("127.0.0.1", port))
+        .await
+        .map_err(|e| e.to_string())?;
+    let size = match file {
+        Some(p) => std::fs::metadata(p).map(|m| m.len()).unwrap_or(0),
+        None => 0,
+    };
+    let mut head = format!(
+        "POST {path} HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nContent-Length: {size}\r\nConnection: close\r\n"
+    );
+    if let Some(name) = filename {
+        head.push_str(&format!("X-Filename: {}\r\n", percent_encode(name)));
+    }
+    head.push_str("\r\n");
+    stream
+        .write_all(head.as_bytes())
+        .await
+        .map_err(|e| e.to_string())?;
+    if let Some(p) = file {
+        let mut src = tokio::fs::File::open(p)
+            .await
+            .map_err(|e| e.to_string())?;
+        let mut buf = vec![0u8; 64 * 1024];
+        loop {
+            let n = src.read(&mut buf).await.map_err(|e| e.to_string())?;
+            if n == 0 {
+                break;
+            }
+            stream
+                .write_all(&buf[..n])
+                .await
+                .map_err(|e| e.to_string())?;
+        }
+    }
+    let mut raw = Vec::new();
+    stream
+        .read_to_end(&mut raw)
+        .await
+        .map_err(|e| e.to_string())?;
+    let split = raw
+        .windows(4)
+        .position(|w| w == b"\r\n\r\n")
+        .ok_or_else(|| "respuesta inválida".to_string())?;
+    let head_text = String::from_utf8_lossy(&raw[..split]).to_string();
+    let status: u16 = head_text
+        .split_whitespace()
+        .nth(1)
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0);
+    let body_bytes = &raw[split + 4..];
+    let body = if head_text.to_ascii_lowercase().contains("transfer-encoding: chunked") {
+        String::from_utf8_lossy(&decode_chunked(body_bytes)).into_owned()
+    } else {
+        String::from_utf8_lossy(body_bytes).into_owned()
+    };
+    Ok((status, body))
+}
+
+// Explorer's SendTo does not always substitute "%1" in the shortcut
+// arguments: it can pass the literal token and append the real path
+// after it (observed: --send "%1" C:\...\foto.jpg). Pick the argument
+// that actually is a file; fall back to the last one for the error path.
+pub(crate) fn pick_send_path(args: &[String]) -> Option<&str> {
+    args.iter()
+        .find(|p| Path::new(p).is_file())
+        .or_else(|| args.last())
+        .map(|s| s.as_str())
+}
+
+pub(crate) async fn send_one_from_explorer(raw_path: &str) {
+    let path = Path::new(raw_path);
+    if !path.is_file() {
+        notify(&format!("Ese archivo ya no existe:\n{raw_path}"), true);
+        return;
+    }
+    let Some(name) = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+    else {
+        notify("No se pudo leer el nombre del archivo.", true);
+        return;
+    };
+    let (cfg, _) = crate::config::load_config();
+    let port = cfg.port;
+
+    // Create the session, starting the tray server first if it is not up.
+    let mut session_id: Option<String> = None;
+    let mut spawned = false;
+    for _ in 0..40 {
+        match http_post(port, "/api/files/send/sessions", None, None).await {
+            Ok((status, body)) if (200..300).contains(&status) => {
+                session_id = serde_json::from_str::<serde_json::Value>(&body)
+                    .ok()
+                    .and_then(|v| v.get("id")?.as_str().map(|s| s.to_string()));
+                break;
+            }
+            Ok(_) => break, // server up but not ours/an old build: do not spawn over it
+            Err(_) => {
+                if !spawned {
+                    if let Ok(exe) = std::env::current_exe() {
+                        let _ = std::process::Command::new(exe).spawn();
+                    }
+                    spawned = true;
+                }
+                tokio::time::sleep(Duration::from_millis(200)).await;
+            }
+        }
+    }
+    let Some(id) = session_id else {
+        notify("No se pudo arrancar Rustmote para enviar el archivo.", true);
+        return;
+    };
+
+    let append_path = format!("/api/files/send/sessions/{id}/files");
+    match http_post(port, &append_path, Some(&name), Some(path)).await {
+        Ok((status, _)) if (200..300).contains(&status) => {}
+        _ => {
+            notify("No se pudo subir el archivo a Rustmote.", true);
+            return;
+        }
+    }
+
+    let commit_path = format!("/api/files/send/sessions/{id}/commit");
+    match http_post(port, &commit_path, None, None).await {
+        Ok((status, body)) if (200..300).contains(&status) => {
+            let delivered = serde_json::from_str::<serde_json::Value>(&body)
+                .ok()
+                .and_then(|v| v.get("delivered")?.as_u64())
+                .unwrap_or(0);
+            if delivered == 0 {
+                notify(
+                    "Archivo preparado, pero el móvil no está conectado.\nAbre la app en el móvil y vuelve a enviarlo.",
+                    false,
+                );
+            }
+        }
+        _ => notify("No se pudo entregar el archivo al móvil.", true),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -357,6 +554,17 @@ mod tests {
             sanitize_filename(r"C:\Users\x\foto%20(1).jpg"),
             Some("foto (1).jpg".into())
         );
+    }
+
+    #[test]
+    fn pick_send_path_ignores_literal_percent_1_token() {
+        let file = std::env::temp_dir().join("rustmote-pick-send-test.txt");
+        std::fs::write(&file, b"x").unwrap();
+        let real = file.to_string_lossy().into_owned();
+        let args = vec!["%1".to_string(), real.clone()];
+        let picked = pick_send_path(&args);
+        let _ = std::fs::remove_file(&file);
+        assert_eq!(picked, Some(real.as_str()));
     }
 
     #[test]

@@ -54,6 +54,17 @@ use state::App;
 
 #[tokio::main]
 async fn main() {
+    // Explorer "Send to" helper: rustmote.exe --send <file> uploads that one
+    // file to the running tray server and exits (no second tray/server).
+    let mut args = std::env::args_os().skip(1);
+    if args.next().map(|a| a == "--send").unwrap_or(false) {
+        let rest: Vec<String> = args.map(|a| a.to_string_lossy().into_owned()).collect();
+        if let Some(path) = files::pick_send_path(&rest) {
+            files::send_one_from_explorer(path).await;
+        }
+        return;
+    }
+
     let (cfg, config_path) = load_config();
     let port = cfg.port;
     let data_dir = config_path
