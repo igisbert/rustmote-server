@@ -38,6 +38,13 @@ pub(crate) async fn setup_css() -> impl IntoResponse {
     )
 }
 
+pub(crate) async fn rustmote_svg() -> impl IntoResponse {
+    asset(
+        "image/svg+xml; charset=utf-8",
+        include_str!("../installer/rustmote.svg"),
+    )
+}
+
 pub(crate) async fn setup_js() -> impl IntoResponse {
     asset(
         "text/javascript; charset=utf-8",

@@ -211,6 +211,7 @@ fn build_router(app: Arc<App>) -> Router {
         .route("/assets/base.css", get(web::base_css))
         .route("/assets/index.css", get(web::index_css))
         .route("/assets/setup.css", get(web::setup_css))
+        .route("/assets/rustmote.svg", get(web::rustmote_svg))
         .route("/assets/js/setup.js", get(web::setup_js))
         .route("/assets/js/connection.js", get(web::connection_js))
         .route("/assets/js/screen.js", get(web::screen_js))

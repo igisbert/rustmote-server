@@ -488,11 +488,11 @@ fn error_page(status: StatusCode, msg: &str) -> axum::response::Response {
         Html(format!(
             "<!doctype html><html lang=\"es\"><head><meta charset=\"utf-8\">\
              <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\
-             <title>Rustmote, configuración local</title>\
+             <title>Rustmote</title>\
              <link rel=\"stylesheet\" href=\"/assets/tokens.css\">\
              <link rel=\"stylesheet\" href=\"/assets/base.css\">\
              <link rel=\"stylesheet\" href=\"/assets/setup.css\"></head>\
-             <body><header class=\"topbar\"><h1>RUSTMOTE · ESTE PC</h1></header>\
+             <body><header class=\"topbar\"><img class=\"brand-icon\" src=\"/assets/rustmote.svg\" alt=\"\" width=\"32\" height=\"32\"><h1>RUSTMOTE</h1></header>\
              <main><h2>No se pudo guardar</h2><p class=\"error-msg\">{}</p>\
              <p><a class=\"back-link\" href=\"/setup#accesos\">Volver a configuración</a></p>\
              </main></body></html>",
