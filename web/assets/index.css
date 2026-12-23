@@ -217,6 +217,26 @@
     }
   }
 
+  /* Aviso no modal para recepciones automáticas */
+  #file-toast {
+    position: fixed;
+    top: 72px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 90;
+    max-width: calc(100vw - 32px);
+    padding: 10px 16px;
+    background: var(--surface-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    color: var(--text);
+    font-size: 13px;
+    text-align: center;
+    overflow-wrap: anywhere;
+
+    &[hidden] { display: none; }
+  }
+
   main {
     flex: 1;
     min-height: 0;

@@ -1,6 +1,6 @@
 import { token, onFileOffer } from "./connection.js";
 import { syncScreenStream, fitScreen } from "./screen.js";
-import "./settings.js";
+import { getAutoReceive } from "./settings.js";
 import { loadAudio, loadBluetooth } from "./media.js";
 import "./touchpad.js";
 import { loadSchedule } from "./control.js";
@@ -59,16 +59,92 @@ const offerOk = document.getElementById("file-offer-ok");
 const offerNo = document.getElementById("file-offer-no");
 let currentOffer = null;
 
+const offerToast = document.getElementById("file-toast");
+const offerToastText = document.getElementById("file-toast-text");
+let receiving = false;
+let pendingOffer = null;
+let toastTimer = null;
+
 function hideOffer() {
   currentOffer = null;
   offerBox.hidden = true;
   offerOk.disabled = false;
+  offerNo.disabled = false;
   offerOk.textContent = "Recibir todo";
+}
+
+function showToast(text, hideAfterMs = 0) {
+  offerToastText.textContent = text;
+  offerToast.hidden = false;
+  clearTimeout(toastTimer);
+  if (hideAfterMs) toastTimer = setTimeout(() => { offerToast.hidden = true; }, hideAfterMs);
+}
+
+async function downloadOffer(offer, onProgress) {
+  let failed = 0;
+  for (const [i, file] of offer.files.entries()) {
+    onProgress(i, file);
+    try {
+      const r = await fetch(`/api/files/${encodeURIComponent(offer.id)}/${file.index}?t=${encodeURIComponent(token || "")}`);
+      if (!r.ok) throw new Error(r.status);
+      const blob = await r.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = file.name;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      await new Promise(res => setTimeout(res, 350));
+    } catch {
+      failed++;
+    }
+  }
+  return failed;
+}
+
+async function receiveOffer(offer, fromPopup) {
+  if (receiving) {
+    pendingOffer = offer;
+    return;
+  }
+  receiving = true;
+  if (fromPopup) {
+    offerOk.disabled = true;
+    offerNo.disabled = true;
+  }
+  const failed = await downloadOffer(offer, (i, file) => {
+    const msg = `Recibiendo ${i + 1}/${offer.files.length}: ${file.name}`;
+    if (fromPopup) offerText.textContent = msg; else showToast(msg);
+  });
+  receiving = false;
+  if (fromPopup) {
+    offerNo.disabled = false;
+    offerText.textContent = failed ? `Error al recibir (${failed} de ${offer.files.length}).` : "Recibidos ✓";
+    if (!failed) {
+      setTimeout(hideOffer, 1600);
+    } else {
+      offerOk.disabled = false;
+      offerOk.textContent = "Reintentar";
+    }
+  } else {
+    showToast(
+      failed ? `Error al recibir (${failed} de ${offer.files.length}).` : "Recibidos ✓",
+      failed ? 3000 : 1600,
+    );
+  }
+  if (pendingOffer) {
+    const next = pendingOffer;
+    pendingOffer = null;
+    if (getAutoReceive()) receiveOffer(next, false);
+    else showOfferPopup(next);
+  }
 }
 
 const fmtFileSize = n => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
 
-onFileOffer(offer => {
+function showOfferPopup(offer) {
   currentOffer = offer;
   const n = offer.files?.length ?? 0;
   const from = offer.from?.trim() ? offer.from : "Tu ordenador";
@@ -93,6 +169,11 @@ onFileOffer(offer => {
   }));
   offerBox.hidden = false;
   offerOk.focus({ preventScroll: true });
+}
+
+onFileOffer(offer => {
+  if (getAutoReceive()) receiveOffer(offer, false);
+  else showOfferPopup(offer);
 });
 
 offerBox.addEventListener("click", e => {
@@ -103,37 +184,6 @@ document.addEventListener("keydown", e => {
 });
 
 offerNo.onclick = hideOffer;
-offerOk.onclick = async () => {
-  if (!currentOffer) return;
-  const offer = currentOffer;
-  offerOk.disabled = true;
-  offerNo.disabled = true;
-  let failed = 0;
-  for (const [i, file] of offer.files.entries()) {
-    offerText.textContent = `Recibiendo ${i + 1}/${offer.files.length}: ${file.name}`;
-    try {
-      const r = await fetch(`/api/files/${encodeURIComponent(offer.id)}/${file.index}?t=${encodeURIComponent(token || "")}`);
-      if (!r.ok) throw new Error(r.status);
-      const blob = await r.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = file.name;
-      document.body.append(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 4000);
-      await new Promise(res => setTimeout(res, 350));
-    } catch {
-      failed++;
-    }
-  }
-  offerNo.disabled = false;
-  offerText.textContent = failed ? `Error al recibir (${failed} de ${offer.files.length}).` : "Recibidos ✓";
-  if (!failed) {
-    setTimeout(hideOffer, 1600);
-  } else {
-    offerOk.disabled = false;
-    offerOk.textContent = "Reintentar";
-  }
+offerOk.onclick = () => {
+  if (currentOffer) receiveOffer(currentOffer, true);
 };

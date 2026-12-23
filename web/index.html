@@ -36,6 +36,8 @@
     </div>
   </div>
 
+  <div id="file-toast" hidden><span id="file-toast-text"></span></div>
+
   <main>
     <!-- Ratón: touchpad a todo alto, clics debajo -->
     <section class="screen active" id="screen-raton" aria-label="Ratón">
@@ -223,6 +225,7 @@
     <div class="setting-row"><label for="set-sound">Sonido</label><button type="button" class="switch" id="set-sound" role="switch" aria-checked="false" aria-label="Sonido al pulsar botones"></button></div>
     <div class="setting-row"><label for="set-wakelock">Pantalla despierta</label><button type="button" class="switch" id="set-wakelock" role="switch" aria-checked="false" aria-label="Mantener la pantalla despierta"></button></div>
     <div class="setting-row"><label for="set-filebtn">Botón de enviar ficheros</label><button type="button" class="switch" id="set-filebtn" role="switch" aria-checked="true" aria-label="Mostrar el botón de enviar ficheros"></button></div>
+    <div class="setting-row"><label for="set-autoreceive">Recibir archivos automáticamente</label><button type="button" class="switch" id="set-autoreceive" role="switch" aria-checked="false" aria-label="Recibir archivos automáticamente sin preguntar"></button></div>
 
     <h3>Ratón</h3>
     <div class="setting-row"><label for="set-sens">Sensibilidad</label><span class="sens-controls"><input type="range" id="set-sens" min="1" max="3" step="0.1" value="1.8"><output id="sens-value" for="set-sens">1.8×</output></span></div>

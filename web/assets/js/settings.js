@@ -12,6 +12,10 @@ function setPrefBool(key, val) {
   localStorage.setItem(key, val ? "1" : "0");
 }
 
+export function getAutoReceive() {
+  return prefBool("mando_autoreceive", false);
+}
+
 export function getSensitivity() {
   const v = parseFloat(localStorage.getItem("mando_sens"));
   return Number.isFinite(v) ? Math.min(3, Math.max(1, v)) : 1.8;
@@ -157,6 +161,7 @@ bindSwitch("set-scrollstrip", "mando_scrollstrip", true, applyScrollStrip);
 bindSwitch("set-filebtn", "mando_filebtn", true, visible => {
   document.getElementById("file-btn").hidden = !visible;
 });
+bindSwitch("set-autoreceive", "mando_autoreceive", false, () => {});
 
 // Sin soporte de la API, el interruptor se deshabilita en vez de mentir
 if (!("vibrate" in navigator)) {
