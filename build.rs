@@ -1,4 +1,4 @@
-use std::{env, fs, path::PathBuf};
+use std::{env, fs, path::PathBuf, process::Command};
 
 // Embeds every icons/*.svg shipped in the repo into the exe as
 // EMBEDDED_ICONS (key, svg source) pairs, so a standalone build carries its
@@ -33,6 +33,71 @@ fn main() {
         ));
     }
     code.push_str("];\n");
-    let out = PathBuf::from(env::var("OUT_DIR").unwrap()).join("embedded_icons.rs");
-    fs::write(out, code).unwrap();
+    let out_dir = PathBuf::from(env::var("OUT_DIR").unwrap());
+    fs::write(out_dir.join("embedded_icons.rs"), code).unwrap();
+
+    embed_app_icon(&manifest, &out_dir);
+}
+
+// Embeds installer/rustmote.ico as the exe's application icon (resource ID
+// 1: Explorer, shortcuts and the tray all pick it up) via the Windows SDK
+// resource compiler. Missing rc.exe downgrades to a stock icon, not an
+// error, so the build still works on machines without the SDK.
+fn embed_app_icon(manifest: &PathBuf, out_dir: &PathBuf) {
+    println!("cargo:rerun-if-changed=installer/rustmote.ico");
+    let ico = manifest.join("installer").join("rustmote.ico");
+    if !ico.exists() {
+        return;
+    }
+    let Some(rc) = find_rc_exe() else {
+        println!("cargo:warning=rc.exe not found; exe will use the stock icon");
+        return;
+    };
+    let rc_file = out_dir.join("rustmote.rc");
+    let res_file = out_dir.join("rustmote.res");
+    // rc.exe treats backslashes in strings as escapes (\r broke the path);
+    // forward slashes work fine and need no escaping.
+    let rc_text = format!("1 ICON \"{}\"\n", ico.display().to_string().replace('\\', "/"));
+    if fs::write(&rc_file, rc_text).is_err() {
+        return;
+    }
+    let output = Command::new(&rc)
+        .args(["/nologo", "/fo", &res_file.to_string_lossy(), &rc_file.to_string_lossy()])
+        .output();
+    match output {
+        Ok(out) if out.status.success() => {
+            println!("cargo:rustc-link-arg-bins={}", res_file.display());
+        }
+        Ok(out) => {
+            let detail = String::from_utf8_lossy(&out.stderr).trim().to_string();
+            let detail = if detail.is_empty() {
+                String::from_utf8_lossy(&out.stdout).trim().to_string()
+            } else {
+                detail
+            };
+            println!("cargo:warning=rc.exe failed: {detail}");
+        }
+        Err(e) => println!("cargo:warning=could not run rc.exe: {e}"),
+    }
+}
+
+fn find_rc_exe() -> Option<PathBuf> {
+    for root in [
+        r"C:\Program Files (x86)\Windows Kits\10\bin",
+        r"C:\Program Files\Windows Kits\10\bin",
+    ] {
+        let Ok(versions) = fs::read_dir(root) else {
+            continue;
+        };
+        let mut candidates: Vec<PathBuf> = versions
+            .flatten()
+            .map(|v| v.path().join("x64").join("rc.exe"))
+            .filter(|p| p.exists())
+            .collect();
+        candidates.sort();
+        if let Some(found) = candidates.pop() {
+            return Some(found);
+        }
+    }
+    None
 }

@@ -10,3 +10,9 @@ Los atajos del móvil enseñan un icono por programa o servicio, resuelto por es
 4. **El icono genérico.** Si no hay ninguno de los anteriores, se usa `generic-web.svg` o `generic-app.svg` según el tipo de atajo (también van incrustados).
 
 La carpeta `icons/` de datos es opcional: sin ella manda lo incrustado en el exe. Si borras un archivo tuyo, el atajo no se rompe: vuelve al icono incrustado o al siguiente nivel de la lista anterior.
+
+## Instalador (Inno Setup)
+
+Para compilar el instalador hace falta tener **Inno Setup** instalado en el PC (es la herramienta que lee el script `installer/Rustmote.iss`). Se instala una sola vez, p. ej. con `winget install --id JRSoftware.InnoSetup.7 -e -s winget -i` o desde https://jrsoftware.org/inno-setup/downloads.
+
+Con el release ya compilado (`cargo build --release`), compila el instalador con `ISCC.exe installer\Rustmote.iss`; el resultado sale en `installer/output/`.

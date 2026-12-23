@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-use crate::constants::{APP_NAME, DEFAULT_PORT};
+use crate::constants::DEFAULT_PORT;
 use crate::state::App;
 
 #[derive(Deserialize, Serialize, Clone)]
@@ -94,14 +94,14 @@ pub(crate) fn default_items() -> Vec<Item> {
     ]
 }
 
-// Final install folder: %USERPROFILE%\Rustmote holds the released build's
+// Final install folder: %USERPROFILE%\.rustmote holds the released build's
 // config.toml and icons/. During development the project-root copies found
 // next to the exe / in the working directory still win over a fresh folder,
 // so `cargo run` keeps using the repo's config.toml.
 pub(crate) fn home_data_dir() -> Option<PathBuf> {
     std::env::var_os("USERPROFILE")
         .map(PathBuf::from)
-        .map(|home| home.join(APP_NAME))
+        .map(|home| home.join(".rustmote"))
 }
 
 fn exe_dir() -> Option<PathBuf> {

@@ -14,7 +14,7 @@ use windows::{
             WindowsAndMessaging::{
                 AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu,
                 DestroyWindow, DispatchMessageW, GWLP_USERDATA, GetCursorPos, GetMessageW,
-                GetWindowLongPtrW, HICON, IDI_APPLICATION, LoadIconW, MF_SEPARATOR, MF_STRING,
+                GetWindowLongPtrW, HICON, LoadIconW, MF_SEPARATOR, MF_STRING,
                 MSG, PostMessageW, PostQuitMessage, RegisterClassW, SetForegroundWindow,
                 SetWindowLongPtrW, TPM_BOTTOMALIGN, TPM_LEFTALIGN, TPM_RIGHTBUTTON,
                 TrackPopupMenu, TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WM_APP,
@@ -85,7 +85,9 @@ fn run_inner(ctx: &'static mut TrayCtx) -> windows::core::Result<()> {
         )?;
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, ctx as *mut TrayCtx as isize);
 
-        let icon: HICON = LoadIconW(None, IDI_APPLICATION)?;
+        // Resource ID 1 is our own icon, embedded in the exe by build.rs
+        // (installer/rustmote.ico); LoadIconW picks the best-sized frame.
+        let icon: HICON = LoadIconW(Some(instance), PCWSTR(1 as *const u16))?;
         let mut nid = NOTIFYICONDATAW::default();
         nid.cbSize = std::mem::size_of::<NOTIFYICONDATAW>() as u32;
         nid.hWnd = hwnd;
