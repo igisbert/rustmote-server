@@ -28,14 +28,14 @@ use windows::{
 
 pub(crate) enum TrayCommand {
     OpenSetup,
-    OpenMando,
+    OpenFiles,
     ToggleServer,
     Exit,
 }
 
 const TRAY_MESSAGE: u32 = WM_APP + 1;
 const ID_OPEN_SETUP: u32 = 1001;
-const ID_OPEN_MANDO: u32 = 1002;
+const ID_OPEN_FILES: u32 = 1002;
 const ID_TOGGLE_SERVER: u32 = 1003;
 const ID_EXIT: u32 = 1004;
 
@@ -133,7 +133,7 @@ unsafe fn show_menu(hwnd: HWND, ctx: &TrayCtx) {
         };
         let wide = |s: &str| -> Vec<u16> { s.encode_utf16().chain(std::iter::once(0)).collect() };
         let setup_label = wide("Abrir configuración");
-        let mando_label = wide("Abrir mando");
+        let files_label = wide("Enviar archivos");
         let server_label = wide(if ctx.server_running.load(Ordering::Relaxed) {
             "Detener servidor"
         } else {
@@ -141,7 +141,7 @@ unsafe fn show_menu(hwnd: HWND, ctx: &TrayCtx) {
         });
         let exit_label = wide("Salir");
         let _ = AppendMenuW(menu, MF_STRING, ID_OPEN_SETUP as usize, PCWSTR(setup_label.as_ptr()));
-        let _ = AppendMenuW(menu, MF_STRING, ID_OPEN_MANDO as usize, PCWSTR(mando_label.as_ptr()));
+        let _ = AppendMenuW(menu, MF_STRING, ID_OPEN_FILES as usize, PCWSTR(files_label.as_ptr()));
         let _ = AppendMenuW(menu, MF_STRING, ID_TOGGLE_SERVER as usize, PCWSTR(server_label.as_ptr()));
         let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
         let _ = AppendMenuW(menu, MF_STRING, ID_EXIT as usize, PCWSTR(exit_label.as_ptr()));
@@ -175,7 +175,7 @@ unsafe extern "system" fn window_proc(
                 if let Some(ctx) = ctx(hwnd) {
                     let _ = match wparam.0 & 0xffff {
                         x if x == ID_OPEN_SETUP as usize => ctx.commands.send(TrayCommand::OpenSetup),
-                        x if x == ID_OPEN_MANDO as usize => ctx.commands.send(TrayCommand::OpenMando),
+                        x if x == ID_OPEN_FILES as usize => ctx.commands.send(TrayCommand::OpenFiles),
                         x if x == ID_TOGGLE_SERVER as usize => {
                             ctx.commands.send(TrayCommand::ToggleServer)
                         }

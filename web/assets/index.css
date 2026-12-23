@@ -120,6 +120,103 @@
 
   @keyframes status-spin { to { transform: rotate(360deg); } }
 
+  /* Oferta de archivos PC->móvil: modal por encima de la interfaz */
+  #file-offer {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    background: rgb(0 0 0 / .72);
+
+    &[hidden] { display: none; }
+
+    .offer-card {
+      width: min(440px, 100%);
+      display: grid;
+      gap: 14px;
+      padding: 32px 28px;
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      text-align: center;
+      justify-items: center;
+
+      h2 { margin: 0; font-size: 20px; font-weight: 600; color: var(--strong); }
+      p { margin: 0; font-size: 15px; color: var(--muted); overflow-wrap: anywhere; }
+    }
+
+    .offer-icon {
+      width: 58px;
+      height: 58px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: var(--accent-dim);
+      color: var(--accent);
+    }
+
+    .offer-list {
+      width: 100%;
+      max-height: 220px;
+      overflow-y: auto;
+      display: grid;
+      gap: 6px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font-size: 13px;
+
+      a {
+        display: grid;
+        gap: 2px;
+        padding: 10px 14px;
+        background: var(--surface-3);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        color: var(--text);
+        text-decoration: none;
+        text-align: center;
+      }
+
+      .file-name {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .file-size {
+        font-size: 11px;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
+    }
+
+    .offer-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      width: 100%;
+      margin-top: 6px;
+
+      button {
+        width: 100%;
+        min-height: 52px;
+        margin-top: 0;
+        padding: 10px 16px;
+        font-size: 15px;
+        font-weight: 600;
+      }
+    }
+
+    #file-offer-ok {
+      color: var(--strong);
+      background: var(--accent-dim);
+      border-color: var(--accent);
+    }
+  }
+
   main {
     flex: 1;
     min-height: 0;

@@ -67,6 +67,7 @@ async fn main() {
         println!("Iconos propios cargados (icons/): {}", keys.join(", "));
     }
     let (events, _) = tokio::sync::broadcast::channel(EVENTS_CHANNEL_CAPACITY);
+    let (file_offers, _) = tokio::sync::broadcast::channel(16);
     let app = Arc::new(App {
         items: Mutex::new(cfg.items),
         searches: Mutex::new(cfg.searches),
@@ -82,6 +83,8 @@ async fn main() {
         volume_sync: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(cfg.volume_sync)),
         http: reqwest::Client::new(),
         events,
+        file_offers,
+        sent_files: Mutex::new(std::collections::HashMap::new()),
     });
 
     bluetooth::watch(app.events.clone());
@@ -112,13 +115,12 @@ async fn main() {
                 }
                 let _ = open::that(format!("http://127.0.0.1:{port}/setup"));
             }
-            tray::TrayCommand::OpenMando => {
+            tray::TrayCommand::OpenFiles => {
                 if server.is_none() {
                     server = Some(start_server(app.clone(), port));
                     server_running.store(true, Ordering::Relaxed);
                 }
-                let token = app.token.lock().unwrap().clone();
-                let _ = open::that(format!("http://127.0.0.1:{port}/?t={token}"));
+                let _ = open::that(format!("http://127.0.0.1:{port}/setup#archivos"));
             }
             tray::TrayCommand::ToggleServer => {
                 if let Some(handle) = server.take() {
@@ -200,6 +202,16 @@ fn build_router(app: Arc<App>) -> Router {
         .route("/api/screen", get(screen_stream))
         .route("/api/screen-info", get(screen_info))
         .route("/api/files/receive", post(files::receive_file))
+        .route("/api/files/send/sessions", post(files::send_session_create))
+        .route(
+            "/api/files/send/sessions/:id/files",
+            post(files::send_session_append),
+        )
+        .route(
+            "/api/files/send/sessions/:id/commit",
+            post(files::send_session_commit),
+        )
+        .route("/api/files/:id/:index", get(files::send_file_download))
         .route("/api/audio", get(audio_state))
         .route("/api/audio/default", post(audio_set_default))
         .route("/api/audio/volume", post(audio_set_volume))

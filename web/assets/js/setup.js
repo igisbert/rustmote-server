@@ -50,6 +50,120 @@
     volSync.disabled = false;
   });
 
+  // ── Enviar archivos al móvil (sesión loopback: crear, subir, ofertar) ──
+  const sendFilesInput = document.getElementById("send-files");
+  const sendFilesBtn = document.getElementById("send-files-btn");
+  const sendFilesList = document.getElementById("send-files-list");
+  const sendFilesStatus = document.getElementById("send-files-status");
+  const sendFilesResend = document.getElementById("send-files-resend");
+  let currentSession = null;
+
+  const fmtSize = n => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
+
+  function renderSendList() {
+    document.getElementById("send-count").textContent =
+      sendFilesInput.files.length ? `${sendFilesInput.files.length} archivo(s) elegido(s)` : "";
+    sendFilesList.replaceChildren(...[...sendFilesInput.files].map(file => {
+      const li = document.createElement("li");
+      li.textContent = `${file.name} (${fmtSize(file.size)})`;
+      return li;
+    }));
+  }
+  sendFilesInput?.addEventListener("change", renderSendList);
+
+  const dropzone = document.getElementById("send-dropzone");
+  function setSendFiles(fileList) {
+    const dt = new DataTransfer();
+    [...fileList].forEach(f => dt.items.add(f));
+    sendFilesInput.files = dt.files;
+    renderSendList();
+  }
+  dropzone?.addEventListener("click", e => {
+    if (!e.target.closest("button")) sendFilesInput.click();
+  });
+  dropzone?.addEventListener("keydown", e => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      sendFilesInput.click();
+    }
+  });
+  ["dragenter", "dragover"].forEach(name =>
+    dropzone?.addEventListener(name, e => {
+      e.preventDefault();
+      dropzone.classList.add("drag");
+    }));
+  dropzone?.addEventListener("dragleave", e => {
+    if (!dropzone.contains(e.relatedTarget)) dropzone.classList.remove("drag");
+  });
+  dropzone?.addEventListener("drop", e => {
+    e.preventDefault();
+    dropzone.classList.remove("drag");
+    if (e.dataTransfer.files.length) setSendFiles(e.dataTransfer.files);
+  });
+
+  function setSendStatus(text) {
+    sendFilesStatus.textContent = text;
+    sendFilesStatus.hidden = !text;
+  }
+
+  async function commitSession(id) {
+    const r = await fetch(`/api/files/send/sessions/${encodeURIComponent(id)}/commit`, { method: "POST" });
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+  }
+
+  function reportCommit(result) {
+    if (result.delivered > 0) {
+      sendFilesResend.hidden = true;
+      setSendStatus(`Enviado: ${result.count} archivo(s) al móvil.`);
+    } else {
+      sendFilesResend.hidden = false;
+      setSendStatus("Subidos, pero ningún móvil está conectado ahora. Abre la app en el móvil y reenvía la oferta.");
+    }
+  }
+
+  sendFilesBtn?.addEventListener("click", async () => {
+    const files = [...sendFilesInput.files];
+    sendFilesResend.hidden = true;
+    if (!files.length) {
+      setSendStatus("Elige primero uno o varios archivos.");
+      return;
+    }
+    sendFilesBtn.disabled = true;
+    try {
+      const created = await fetch("/api/files/send/sessions", { method: "POST" });
+      if (!created.ok) throw new Error(created.status);
+      const { id } = await created.json();
+      currentSession = id;
+      let i = 0;
+      for (const file of files) {
+        i++;
+        setSendStatus(`Subiendo ${i}/${files.length}: ${file.name}`);
+        const up = await fetch(`/api/files/send/sessions/${encodeURIComponent(id)}/files`, {
+          method: "POST",
+          headers: { "X-Filename": encodeURIComponent(file.name) },
+          body: file,
+        });
+        if (!up.ok) throw new Error(up.status);
+      }
+      reportCommit(await commitSession(id));
+    } catch {
+      setSendStatus("No se pudo enviar. ¿Sigue el servidor en marcha?");
+    }
+    sendFilesBtn.disabled = false;
+  });
+
+  sendFilesResend?.addEventListener("click", async () => {
+    if (!currentSession) return;
+    sendFilesResend.disabled = true;
+    try {
+      reportCommit(await commitSession(currentSession));
+    } catch {
+      setSendStatus("No se pudo reenviar la oferta. La sesión caduca a los 10 minutos.");
+    }
+    sendFilesResend.disabled = false;
+  });
+
   // ── Pestañas del panel derecho (el hash inicial manda: los redirects
   // de accesos/buscadores ya apuntan a su sección) ──
   const tabBtns = document.querySelectorAll("[data-tab]");
@@ -65,7 +179,7 @@
     activateTab(b.dataset.tab);
     history.replaceState(null, "", "#" + b.dataset.tab);
   }));
-  const initialTab = ["accesos", "buscadores", "sincronia"].includes(location.hash.slice(1))
+  const initialTab = ["accesos", "buscadores", "sincronia", "archivos"].includes(location.hash.slice(1))
     ? location.hash.slice(1)
     : "accesos";
   activateTab(initialTab);

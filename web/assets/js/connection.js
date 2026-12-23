@@ -13,6 +13,7 @@ let ws;
 const syncHandlers = [];
 const btHandlers = [];
 const volHandlers = [];
+const fileOfferHandlers = [];
 
 export function onSync(fn) {
   syncHandlers.push(fn);
@@ -24,6 +25,10 @@ export function onBluetooth(fn) {
 
 export function onVolume(fn) {
   volHandlers.push(fn);
+}
+
+export function onFileOffer(fn) {
+  fileOfferHandlers.push(fn);
 }
 
 function runSync() {
@@ -73,7 +78,8 @@ function connect() {
   ws.onmessage = e => {
     try {
       const m = JSON.parse(e.data);
-      if (m.t === "pong") clearTimeout(pongTimer);
+      if (m.t === "file_offer") fileOfferHandlers.forEach(fn => { try { fn(m); } catch {} });
+      else if (m.t === "pong") clearTimeout(pongTimer);
       else if (m.t === "sync") runSync();
       else if (m.t === "bluetooth") btHandlers.forEach(fn => fn(m.on));
       else if (m.t === "volume") volHandlers.forEach(fn => fn());

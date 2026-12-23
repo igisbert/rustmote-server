@@ -461,8 +461,16 @@
   /* ── Pestañas del panel derecho ── */
   .tabs {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     margin-bottom: 22px;
+
+    .tab-sep {
+      width: 1px;
+      align-self: stretch;
+      background: var(--line);
+      margin: 4px 2px;
+    }
 
     .tab-btn {
       width: auto;
@@ -481,6 +489,61 @@
   }
 
   .tab-panel[hidden] { display: none; }
+
+  .drop-zone {
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    min-height: 190px;
+    padding: 32px 20px;
+    text-align: center;
+    color: var(--muted);
+    background: var(--surface);
+    border: 1px dashed var(--line);
+    border-radius: var(--radius-lg);
+    cursor: pointer;
+    transition: border-color .15s ease-out, background-color .15s ease-out, color .15s ease-out;
+
+    strong { color: var(--text); font-size: 16px; }
+    span { font-size: 13px; }
+    input { display: none; }
+
+    &:hover, &:focus-visible { border-color: var(--muted); }
+    &.drag {
+      border-color: var(--accent);
+      background: var(--accent-dim);
+      color: var(--strong);
+    }
+  }
+
+  .send-actions {
+    align-items: center;
+    margin-top: 14px;
+
+    .note { margin: 0; }
+  }
+
+  #send-files-btn {
+    width: auto;
+    flex: 0 0 auto;
+    margin-top: 0;
+    padding-inline: 16px;
+    white-space: nowrap;
+  }
+
+  .send-list {
+    list-style: none;
+    margin: 14px 0 0;
+    padding: 0;
+    color: var(--muted);
+    font-size: 13px;
+
+    li {
+      padding: 6px 0;
+      border-bottom: 1px solid var(--line);
+      overflow-wrap: anywhere;
+    }
+  }
 
   /* Fila de ajuste con switch (misma pieza que en la app) */
   .setting-row {

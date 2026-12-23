@@ -32,6 +32,10 @@ pub(crate) struct App {
     pub(crate) volume_sync: Arc<AtomicBool>,
     pub(crate) http: reqwest::Client,
     pub(crate) events: tokio::sync::broadcast::Sender<&'static str>,
+    // Dynamic messages (file offers) pushed to connected mobile clients.
+    pub(crate) file_offers: tokio::sync::broadcast::Sender<String>,
+    // PC->mobile transfer sessions: id -> stored file paths (until expiry).
+    pub(crate) sent_files: Mutex<HashMap<String, Vec<PathBuf>>>,
 }
 
 pub(crate) fn token_is_set(token: &str) -> bool {

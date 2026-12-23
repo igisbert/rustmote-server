@@ -1,4 +1,4 @@
-import { token } from "./connection.js";
+import { token, onFileOffer } from "./connection.js";
 import { syncScreenStream, fitScreen } from "./screen.js";
 import "./settings.js";
 import { loadAudio, loadBluetooth } from "./media.js";
@@ -49,4 +49,91 @@ fileInput.onchange = async () => {
   fileBtn.disabled = false;
   fileBtn.dataset.state = failed ? "error" : "ok";
   setTimeout(() => { fileBtn.dataset.state = ""; }, 1600);
+};
+
+// ── Recibir archivos del PC (oferta por WebSocket, descarga en orden) ──
+const offerBox = document.getElementById("file-offer");
+const offerText = document.getElementById("file-offer-text");
+const offerList = document.getElementById("file-offer-list");
+const offerOk = document.getElementById("file-offer-ok");
+const offerNo = document.getElementById("file-offer-no");
+let currentOffer = null;
+
+function hideOffer() {
+  currentOffer = null;
+  offerBox.hidden = true;
+  offerOk.disabled = false;
+  offerOk.textContent = "Recibir todo";
+}
+
+const fmtFileSize = n => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
+
+onFileOffer(offer => {
+  currentOffer = offer;
+  const n = offer.files?.length ?? 0;
+  const from = offer.from?.trim() ? offer.from : "Tu ordenador";
+  offerText.textContent = `${from} quiere enviarte ${n} archivo${n === 1 ? "" : "s"}.`;
+  // Per-file direct links: a tap on one is a genuine user-gesture download,
+  // which is the fallback if the browser blocks the automatic sequence.
+  offerList.replaceChildren(...(offer.files ?? []).map(file => {
+    const li = document.createElement("li");
+    const a = document.createElement("a");
+    a.href = `/api/files/${encodeURIComponent(offer.id)}/${file.index}?t=${encodeURIComponent(token || "")}`;
+    a.download = file.name;
+    a.title = file.name;
+    const name = document.createElement("span");
+    name.className = "file-name";
+    name.textContent = file.name;
+    const size = document.createElement("span");
+    size.className = "file-size";
+    size.textContent = fmtFileSize(file.size ?? 0);
+    a.append(name, size);
+    li.append(a);
+    return li;
+  }));
+  offerBox.hidden = false;
+  offerOk.focus({ preventScroll: true });
+});
+
+offerBox.addEventListener("click", e => {
+  if (e.target === offerBox && !offerOk.disabled) hideOffer();
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && !offerBox.hidden && !offerOk.disabled) hideOffer();
+});
+
+offerNo.onclick = hideOffer;
+offerOk.onclick = async () => {
+  if (!currentOffer) return;
+  const offer = currentOffer;
+  offerOk.disabled = true;
+  offerNo.disabled = true;
+  let failed = 0;
+  for (const [i, file] of offer.files.entries()) {
+    offerText.textContent = `Recibiendo ${i + 1}/${offer.files.length}: ${file.name}`;
+    try {
+      const r = await fetch(`/api/files/${encodeURIComponent(offer.id)}/${file.index}?t=${encodeURIComponent(token || "")}`);
+      if (!r.ok) throw new Error(r.status);
+      const blob = await r.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = file.name;
+      document.body.append(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      await new Promise(res => setTimeout(res, 350));
+    } catch {
+      failed++;
+    }
+  }
+  offerNo.disabled = false;
+  offerText.textContent = failed ? `Error al recibir (${failed} de ${offer.files.length}).` : "Recibidos ✓";
+  if (!failed) {
+    setTimeout(hideOffer, 1600);
+  } else {
+    offerOk.disabled = false;
+    offerOk.textContent = "Reintentar";
+  }
 };

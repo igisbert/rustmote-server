@@ -82,6 +82,7 @@ pub(crate) async fn ws(
     }
     w.on_upgrade(move |mut s| async move {
         let mut rx = a.events.subscribe();
+        let mut offers = a.file_offers.subscribe();
         loop {
             tokio::select! {
                 incoming = s.recv() => {
@@ -114,6 +115,13 @@ pub(crate) async fn ws(
                     };
                     if let Some(m) = msg {
                         if s.send(Message::Text(m.into())).await.is_err() {
+                            break;
+                        }
+                    }
+                }
+                offer = offers.recv() => {
+                    if let Ok(msg) = offer {
+                        if s.send(Message::Text(msg)).await.is_err() {
                             break;
                         }
                     }
