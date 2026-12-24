@@ -196,6 +196,16 @@ function handleOffer(offer) {
 
 onFileOffer(handleOffer);
 
+// The Android shell re-dispatches here an offer that arrived while the app
+// was not visible (kept by the native service, announced by notification).
+window.addEventListener("rustmote:file_offer", e => {
+  if (e.detail) handleOffer(e.detail);
+});
+
+function discardPendingOffer() {
+  try { window.RustmoteNative?.discardPendingOffer?.(); } catch {}
+}
+
 offerBox.addEventListener("click", e => {
   if (e.target === offerBox && !offerOk.disabled) hideOffer();
 });
@@ -203,7 +213,13 @@ document.addEventListener("keydown", e => {
   if (e.key === "Escape" && !offerBox.hidden && !offerOk.disabled) hideOffer();
 });
 
-offerNo.onclick = hideOffer;
+offerNo.onclick = () => {
+  hideOffer();
+  discardPendingOffer();
+};
 offerOk.onclick = () => {
-  if (currentOffer) receiveOffer(currentOffer, true);
+  if (currentOffer) {
+    discardPendingOffer();
+    receiveOffer(currentOffer, true);
+  }
 };
