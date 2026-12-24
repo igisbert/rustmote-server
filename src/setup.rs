@@ -499,10 +499,7 @@ pub(crate) async fn setup_form(
         .replace("__SEARCHES__", &searches_html(&a))
         .replace("__SEARCH_PRESETS__", &search_presets_html(&a));
     (
-        [
-            (header::CACHE_CONTROL, "no-store"),
-            (header::CONTENT_SECURITY_POLICY, "upgrade-insecure-requests"),
-        ],
+        [(header::CACHE_CONTROL, "no-store")],
         Html(html),
     )
         .into_response()
@@ -513,10 +510,7 @@ pub(crate) async fn setup_form(
 fn error_page(status: StatusCode, msg: &str) -> axum::response::Response {
     (
         status,
-        [
-            (header::CACHE_CONTROL, "no-store"),
-            (header::CONTENT_SECURITY_POLICY, "upgrade-insecure-requests"),
-        ],
+        [(header::CACHE_CONTROL, "no-store")],
         Html(format!(
             "<!doctype html><html lang=\"es\"><head><meta charset=\"utf-8\">\
              <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\

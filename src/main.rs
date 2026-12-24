@@ -186,10 +186,9 @@ struct ServerHandle {
 
 fn start_server(app: Arc<App>, port: u16) -> ServerHandle {
     let (shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);
-    let router = build_router(app.clone());
 
     let mut rx_http = shutdown_rx.clone();
-    let http_router = router.clone();
+    let http_router = build_router(app.clone(), false);
     let mut tasks = vec![tokio::spawn(async move {
         let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
         axum::serve(
@@ -207,6 +206,7 @@ fn start_server(app: Arc<App>, port: u16) -> ServerHandle {
           if let Some(tls_port) = tls::find_tls_port(app.tls_port) {
             app.tls_bound_port.store(tls_port, Ordering::Relaxed);
             let (cert, key) = tls::cert_paths(&app);
+            let tls_router = build_router(app.clone(), true);
             let mut rx_tls = shutdown_rx.clone();
             tasks.push(tokio::spawn(async move {
                 let config =
@@ -225,7 +225,7 @@ fn start_server(app: Arc<App>, port: u16) -> ServerHandle {
                         .graceful_shutdown(Some(std::time::Duration::from_secs(3)));
                 });
                 server
-                    .serve(router.into_make_service_with_connect_info::<SocketAddr>())
+                    .serve(tls_router.into_make_service_with_connect_info::<SocketAddr>())
                     .await
             }));
           }
@@ -252,7 +252,7 @@ async fn stop_server(handle: ServerHandle) {
     }
 }
 
-fn build_router(app: Arc<App>) -> Router {
+fn build_router(app: Arc<App>, https: bool) -> Router {
     Router::new()
         .route("/", get(index))
         .route("/manifest.webmanifest", get(manifest))
@@ -327,5 +327,21 @@ fn build_router(app: Arc<App>) -> Router {
         .route("/assets/js/index.js", get(web::index_js))
         .route("/assets/js/settings.js", get(web::settings_js))
         .route("/assets/js/media.js", get(web::media_js))
+        // upgrade-insecure-requests must only go out over TLS: over plain
+        // HTTP it upgrades every subresource to HTTPS on this same plain
+        // port (ERR_SSL_PROTOCOL_ERROR on all assets). The TLS router gets
+        // the header via middleware; the HTTP router never sends it.
+        .layer(axum::middleware::from_fn(
+            move |req: axum::extract::Request, next: axum::middleware::Next| async move {
+                let mut res = next.run(req).await;
+                if https {
+                    res.headers_mut().insert(
+                        axum::http::header::CONTENT_SECURITY_POLICY,
+                        "upgrade-insecure-requests".parse().unwrap(),
+                    );
+                }
+                res
+            },
+        ))
         .with_state(app)
 }

@@ -346,8 +346,9 @@
 
   /* Media opens with "Salida de audio": trim its top air and the gap
      down to the Bluetooth row so the section does not start scrollable */
-  #screen-media > h2:first-of-type { margin-top: 8px; margin-bottom: 2px; }
+  #screen-media > h2:first-of-type { margin-top: auto; margin-bottom: 2px; }
   #screen-media > h2:first-of-type + .setting-row { padding-top: 4px; }
+  #screen-accesos > h2:first-of-type { margin-top: auto; }
 
   .pad-wrap {
     flex: 1 1 160px;

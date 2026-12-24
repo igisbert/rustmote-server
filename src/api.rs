@@ -73,10 +73,9 @@ pub(crate) async fn index(
     }
     let mut headers = HeaderMap::new();
     headers.insert(header::CACHE_CONTROL, "no-store".parse().unwrap());
-    headers.insert(
-        header::CONTENT_SECURITY_POLICY,
-        "upgrade-insecure-requests".parse().unwrap(),
-    );
+    // NOTE: no upgrade-insecure-requests CSP here — over plain HTTP it would
+    // upgrade every subresource to HTTPS on this same (plain) port and
+    // break all assets. build_router adds it only on the TLS listener.
     let manifest_href = if ok(&a, &q) {
         format!("/manifest.webmanifest?t={}", q.get("t").unwrap())
     } else {
