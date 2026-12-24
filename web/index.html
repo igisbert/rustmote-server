@@ -38,6 +38,16 @@
 
   <div id="file-toast" hidden><span id="file-toast-text"></span></div>
 
+  <section id="pair-screen" hidden>
+    <div class="pair-card" role="dialog" aria-modal="true" aria-labelledby="pair-title">
+      <h2 id="pair-title">Conectar con tu PC</h2>
+      <p>El token guardado ya no es válido (a veces pasa si lo cambiaste en el servidor). Pega el nuevo token que enseña la página del servidor en el PC y pulsa guardar.</p>
+      <label for="pair-token">Token del servidor</label>
+      <input type="password" id="pair-token" autocomplete="off" placeholder="Token del servidor">
+      <button type="button" id="pair-save">Guardar y reconectar</button>
+    </div>
+  </section>
+
   <main>
     <!-- Ratón: touchpad a todo alto, clics debajo -->
     <section class="screen active" id="screen-raton" aria-label="Ratón">

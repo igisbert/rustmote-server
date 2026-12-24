@@ -1,4 +1,10 @@
-export const token = new URLSearchParams(location.search).get("t");
+const urlToken = new URLSearchParams(location.search).get("t");
+try {
+  if (urlToken) localStorage.setItem("mando_token", urlToken);
+} catch {}
+export const token = urlToken
+  || (() => { try { return localStorage.getItem("mando_token"); } catch { return null; } })()
+  || "";
 const proto = location.protocol === "https:" ? "wss" : "ws";
 const statusEl = document.getElementById("status");
 const statusText = document.getElementById("status-text");

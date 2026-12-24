@@ -367,7 +367,10 @@ pub(crate) async fn setup_form(
     }
     let is_set = token_is_set(&a.token.lock().unwrap());
     let (state, required) = if is_set {
-        ("Token ya configurado: déjalo vacío para no cambiarlo.", "")
+        (
+            "Token ya configurado: déjalo vacío para no cambiarlo. Ojo: si escribes uno nuevo, los móviles ya abiertos o con la app instalada dejarán de funcionar hasta abrir el QR nuevo o introducir el nuevo token en el móvil.",
+            "",
+        )
     } else {
         (
             "Sin token todavía: elige uno y el QR aparecerá aquí mismo.",

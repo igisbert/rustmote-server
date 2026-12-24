@@ -223,3 +223,29 @@ offerOk.onclick = () => {
     receiveOffer(currentOffer, true);
   }
 };
+
+// ── Re-emparejado: el token guardado ya no vale (p. ej. se cambió en el
+// servidor). Sin esta pantalla la app quedaría muda sin explicación. ──
+const pairScreen = document.getElementById("pair-screen");
+const pairToken = document.getElementById("pair-token");
+const pairSave = document.getElementById("pair-save");
+
+function showPairScreen() {
+  if (!pairScreen.hidden) return;
+  pairScreen.hidden = false;
+  pairToken.focus({ preventScroll: true });
+}
+
+window.addEventListener("rustmote-unauthorized", showPairScreen);
+if (!token) showPairScreen();
+
+function savePairToken() {
+  const value = pairToken.value.trim();
+  if (!value) return;
+  try { localStorage.setItem("mando_token", value); } catch {}
+  location.href = `/?t=${encodeURIComponent(value)}`;
+}
+pairSave.onclick = savePairToken;
+pairToken.addEventListener("keydown", e => {
+  if (e.key === "Enter") savePairToken();
+});

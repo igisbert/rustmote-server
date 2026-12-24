@@ -38,7 +38,10 @@ function loadItems() {
         grid.append(b);
       });
     })
-    .catch(() => {
+    .catch(e => {
+      // 401 = the token we have is no longer accepted: ask index.js to
+      // show the re-pairing screen instead of a dead "no connection".
+      if (e?.message === "401") window.dispatchEvent(new CustomEvent("rustmote-unauthorized"));
       grid.replaceChildren(hintEl("Sin conexión con el PC"));
     });
 }

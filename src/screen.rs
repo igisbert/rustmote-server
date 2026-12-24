@@ -18,8 +18,20 @@ pub(crate) fn primary_monitor() -> Option<xcap::Monitor> {
         .or_else(|| all.into_iter().next())
 }
 
+fn clean_pc_name(name: Option<&str>) -> Option<String> {
+    name.map(str::trim)
+        .filter(|name| !name.is_empty())
+        .map(|name| name.to_string())
+}
+
+fn pc_name() -> Option<String> {
+    clean_pc_name(std::env::var("COMPUTERNAME").ok().as_deref())
+}
+
 // Real primary-monitor size, so the client can offer resolution presets
 // relative to it instead of fixed widths that may upscale or duplicate.
+// Also carries the PC hostname ("name", omitted when unknown) so clients
+// can label themselves "Enviar a <name>" without polluting the pairing URL.
 pub(crate) async fn screen_info(
     State(a): State<Arc<App>>,
     Query(q): Query<HashMap<String, String>>,
@@ -33,7 +45,11 @@ pub(crate) async fn screen_info(
             if width == 0 || height == 0 {
                 return StatusCode::SERVICE_UNAVAILABLE.into_response();
             }
-            Json(serde_json::json!({ "width": width, "height": height })).into_response()
+            let mut body = serde_json::json!({ "width": width, "height": height });
+            if let Some(name) = pc_name() {
+                body["name"] = serde_json::Value::String(name);
+            }
+            Json(body).into_response()
         }
         None => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
@@ -110,4 +126,16 @@ pub(crate) async fn screen_stream(
         .header(header::CACHE_CONTROL, "no-store, no-cache, must-revalidate")
         .body(Body::from_stream(stream))
         .unwrap()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clean_pc_name_trims_and_rejects_empty() {
+        assert_eq!(clean_pc_name(Some("  MI-PC  ")).as_deref(), Some("MI-PC"));
+        assert_eq!(clean_pc_name(Some("   ")), None);
+        assert_eq!(clean_pc_name(None), None);
+    }
 }

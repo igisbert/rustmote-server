@@ -253,6 +253,56 @@
     &[hidden] { display: none; }
   }
 
+  /* Re-pairing screen (token changed on the server); shown over the app */
+  #pair-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    background: rgb(0 0 0 / .72);
+
+    &[hidden] { display: none; }
+
+    .pair-card {
+      width: min(380px, 100%);
+      display: grid;
+      gap: 12px;
+      padding: 28px 24px;
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+
+      h2 { margin: 0; font-size: 19px; font-weight: 600; color: var(--strong); }
+      p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+      label { font-size: 13px; color: var(--muted); }
+
+      input {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 12px;
+        font-size: 16px;
+        font-family: inherit;
+        border-radius: var(--radius);
+        border: 1px solid var(--line);
+        background: var(--bg-inset);
+        color: var(--text);
+
+        &:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-dim); }
+      }
+
+      button {
+        min-height: 52px;
+        margin-top: 4px;
+        font-weight: 600;
+        color: var(--strong);
+        background: var(--accent-dim);
+        border-color: var(--accent);
+      }
+    }
+  }
+
   main {
     flex: 1;
     min-height: 0;
