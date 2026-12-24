@@ -249,3 +249,38 @@ pairSave.onclick = savePairToken;
 pairToken.addEventListener("keydown", e => {
   if (e.key === "Enter") savePairToken();
 });
+
+// ── PWA: service worker (secure contexts only) + install prompt ──
+if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+  navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => {});
+}
+
+const inAndroidShell = (() => {
+  try { return !!window.RustmoteNative; } catch { return false; }
+})();
+let deferredInstall = inAndroidShell ? null : (window.__rustmoteInstallPrompt || null);
+const installBtn = document.getElementById("install-btn");
+const installRow = document.getElementById("install-row");
+if (deferredInstall) installRow.hidden = false;
+window.addEventListener("beforeinstallprompt", e => {
+  e.preventDefault();
+  if (inAndroidShell) return;
+  deferredInstall = e;
+  installRow.hidden = false;
+});
+window.addEventListener("rustmote-install-available", () => {
+  if (inAndroidShell) return;
+  deferredInstall = window.__rustmoteInstallPrompt || deferredInstall;
+  installRow.hidden = false;
+});
+window.addEventListener("appinstalled", () => {
+  deferredInstall = null;
+  installRow.hidden = true;
+});
+installBtn?.addEventListener("click", async () => {
+  if (!deferredInstall) return;
+  deferredInstall.prompt();
+  await deferredInstall.userChoice.catch(() => {});
+  deferredInstall = null;
+  installRow.hidden = true;
+});

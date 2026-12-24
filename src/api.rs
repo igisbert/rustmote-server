@@ -26,9 +26,46 @@ use crate::config::search_icon_item;
 use crate::icons::{icon_svg, resolve_icon_key};
 use crate::search::{build_search_url, fetch_youtube_results};
 use crate::state::{App, ok, token_is_set};
+pub(crate) async fn manifest(
+    State(a): State<Arc<App>>,
+    Query(q): Query<HashMap<String, String>>,
+) -> impl IntoResponse {
+    // Only echo the token into start_url when it is the configured one;
+    // an invalid/absent token gets a plain "/" start (the app's own
+    // re-pairing screen handles the rest).
+    let start_url = if ok(&a, &q) {
+        format!("/?t={}", q.get("t").unwrap())
+    } else {
+        "/".to_string()
+    };
+    let body = serde_json::json!({
+        "name": "Rustmote",
+        "short_name": "Rustmote",
+        "start_url": start_url,
+        "scope": "/",
+        "display": "standalone",
+        "background_color": "#000000",
+        "theme_color": "#000000",
+        "icons": [
+            { "src": "/assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+            { "src": "/assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+            { "src": "/assets/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+        ],
+    })
+    .to_string();
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        header::CONTENT_TYPE,
+        "application/manifest+json; charset=utf-8".parse().unwrap(),
+    );
+    headers.insert(header::CACHE_CONTROL, "no-store".parse().unwrap());
+    (headers, axum::body::Body::from(body)).into_response()
+}
+
 pub(crate) async fn index(
     State(a): State<Arc<App>>,
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
+    Query(q): Query<HashMap<String, String>>,
 ) -> impl IntoResponse {
     // First run on this PC: send the owner to choose a token.
     if !token_is_set(&a.token.lock().unwrap()) && addr.ip().is_loopback() {
@@ -40,7 +77,14 @@ pub(crate) async fn index(
         header::CONTENT_SECURITY_POLICY,
         "upgrade-insecure-requests".parse().unwrap(),
     );
-    (headers, Html(include_str!("../web/index.html"))).into_response()
+    let manifest_href = if ok(&a, &q) {
+        format!("/manifest.webmanifest?t={}", q.get("t").unwrap())
+    } else {
+        "/manifest.webmanifest".to_string()
+    };
+    let html = include_str!("../web/index.html")
+        .replace("__MANIFEST_HREF__", &crate::icons::html_escape(&manifest_href));
+    (headers, Html(html)).into_response()
 }
 
 pub(crate) async fn items(

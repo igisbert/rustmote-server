@@ -1,5 +1,46 @@
 use axum::{http::header, response::IntoResponse};
 
+fn asset_bytes(content_type: &'static str, body: &'static [u8]) -> impl IntoResponse {
+    (
+        [(axum::http::header::CONTENT_TYPE, content_type)],
+        axum::body::Bytes::from_static(body),
+    )
+}
+
+pub(crate) async fn icon_192() -> impl IntoResponse {
+    asset_bytes("image/png", include_bytes!("../web/assets/icons/icon-192.png"))
+}
+
+pub(crate) async fn icon_512() -> impl IntoResponse {
+    asset_bytes("image/png", include_bytes!("../web/assets/icons/icon-512.png"))
+}
+
+pub(crate) async fn icon_maskable_512() -> impl IntoResponse {
+    asset_bytes(
+        "image/png",
+        include_bytes!("../web/assets/icons/icon-maskable-512.png"),
+    )
+}
+
+pub(crate) async fn apple_touch_icon() -> impl IntoResponse {
+    asset_bytes(
+        "image/png",
+        include_bytes!("../web/assets/icons/apple-touch-icon.png"),
+    )
+}
+
+pub(crate) async fn service_worker() -> impl IntoResponse {
+    let body = include_str!("../web/sw.js")
+        .replace("__CACHE_VERSION__", env!("CARGO_PKG_VERSION"));
+    (
+        [
+            (axum::http::header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (axum::http::header::CACHE_CONTROL, "no-store"),
+        ],
+        body,
+    )
+}
+
 fn asset(content_type: &'static str, body: &'static str) -> impl IntoResponse {
     (
         [

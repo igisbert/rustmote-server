@@ -38,8 +38,8 @@ mod web;
 
 use api::{
     audio_set_default, audio_set_volume, audio_state, bluetooth_set, bluetooth_state, index,
-    item_icon, items, power_schedule_cancel, power_schedule_get, power_schedule_set, search_exec,
-    searches_list,
+    item_icon, items, manifest, power_schedule_cancel, power_schedule_get, power_schedule_set,
+    search_exec, searches_list,
 };
 use config::{load_config, resolve_icons_dir};
 use constants::EVENTS_CHANNEL_CAPACITY;
@@ -255,6 +255,18 @@ async fn stop_server(handle: ServerHandle) {
 fn build_router(app: Arc<App>) -> Router {
     Router::new()
         .route("/", get(index))
+        .route("/manifest.webmanifest", get(manifest))
+        .route("/sw.js", get(web::service_worker))
+        .route("/assets/icons/icon-192.png", get(web::icon_192))
+        .route("/assets/icons/icon-512.png", get(web::icon_512))
+        .route(
+            "/assets/icons/icon-maskable-512.png",
+            get(web::icon_maskable_512),
+        )
+        .route(
+            "/assets/icons/apple-touch-icon.png",
+            get(web::apple_touch_icon),
+        )
         .route("/setup", get(setup_form).post(setup_save))
         .route("/setup/volume-sync", post(volume_sync_set))
         .route("/setup/autostart", post(autostart_set))

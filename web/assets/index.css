@@ -1225,6 +1225,17 @@
     &:disabled { opacity: .45; }
   }
 
+  #install-row[hidden] { display: none; }
+
+  #install-btn {
+    width: auto;
+    min-height: 40px;
+    margin-top: 0;
+    padding: 8px 14px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+
   .sens-controls {
     display: flex;
     align-items: center;
