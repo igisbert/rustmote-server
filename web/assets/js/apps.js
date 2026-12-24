@@ -162,7 +162,7 @@ function loadSearches() {
       const entries = list.map((s, i) => ({ s, i }));
       const groups = [
         ["Directo", entries.filter(e => e.s.direct)],
-        ["Buscar", entries.filter(e => !e.s.direct)],
+        ["Resultados", entries.filter(e => !e.s.direct)],
       ];
       groups.forEach(([label, items]) => {
         if (!items.length) return;

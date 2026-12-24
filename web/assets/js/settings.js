@@ -13,7 +13,13 @@ function setPrefBool(key, val) {
 }
 
 export function getAutoReceive() {
-  return prefBool("mando_autoreceive", false);
+  // Only the Android shell can really auto-receive (its foreground service
+  // downloads to MediaStore). In a plain browser the automatic-download
+  // path is at the mercy of the browser, so it stays off there.
+  try {
+    if (window.RustmoteNative) return !!window.RustmoteNative.autoReceive();
+  } catch {}
+  return false;
 }
 
 export function getSensitivity() {
@@ -161,7 +167,29 @@ bindSwitch("set-scrollstrip", "mando_scrollstrip", true, applyScrollStrip);
 bindSwitch("set-filebtn", "mando_filebtn", true, visible => {
   document.getElementById("file-btn").hidden = !visible;
 });
-bindSwitch("set-autoreceive", "mando_autoreceive", false, () => {});
+// Auto-receive only exists inside the Android shell (native service owns
+// reception). In a plain browser the switch stays disabled and off.
+{
+  const el = $("set-autoreceive");
+  let inShell = false;
+  try { inShell = !!window.RustmoteNative; } catch {}
+  if (!inShell) {
+    el.disabled = true;
+    el.setAttribute("aria-checked", "false");
+    el.title = "Solo disponible en la aplicación de Android";
+    setPrefBool("mando_autoreceive", false);
+  } else {
+    let val = getAutoReceive();
+    setPrefBool("mando_autoreceive", val);
+    el.setAttribute("aria-checked", String(val));
+    el.onclick = () => {
+      val = !val;
+      el.setAttribute("aria-checked", String(val));
+      setPrefBool("mando_autoreceive", val);
+      try { window.RustmoteNative?.setAutoReceive?.(val); } catch {}
+    };
+  }
+}
 
 // Sin soporte de la API, el interruptor se deshabilita en vez de mentir
 if (!("vibrate" in navigator)) {
