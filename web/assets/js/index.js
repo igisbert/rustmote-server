@@ -166,6 +166,13 @@ function showOfferPopup(offer) {
     li.append(a);
     return li;
   }));
+  // Inside the Android shell the per-file links cannot download either
+  // (no DownloadListener): hide the list when native reception is available.
+  try {
+    offerList.hidden = typeof window.RustmoteNative?.receivePendingOffer === "function";
+  } catch {
+    offerList.hidden = false;
+  }
   offerBox.hidden = false;
   offerOk.focus({ preventScroll: true });
 }
@@ -206,6 +213,15 @@ function discardPendingOffer() {
   try { window.RustmoteNative?.discardPendingOffer?.(); } catch {}
 }
 
+function nativeReceivePendingOffer() {
+  try {
+    return typeof window.RustmoteNative?.receivePendingOffer === "function"
+      && !!window.RustmoteNative.receivePendingOffer();
+  } catch {
+    return false;
+  }
+}
+
 offerBox.addEventListener("click", e => {
   if (e.target === offerBox && !offerOk.disabled) hideOffer();
 });
@@ -218,10 +234,15 @@ offerNo.onclick = () => {
   discardPendingOffer();
 };
 offerOk.onclick = () => {
-  if (currentOffer) {
-    discardPendingOffer();
-    receiveOffer(currentOffer, true);
+  if (!currentOffer) return;
+  // Android shell: let the native service download the pending session.
+  // Do NOT discard it first — the service clears the pending offer itself
+  // when the download starts. Discarding is only for the Descartar button.
+  if (nativeReceivePendingOffer()) {
+    hideOffer();
+    return;
   }
+  receiveOffer(currentOffer, true);
 };
 
 // ── Re-emparejado: el token guardado ya no vale (p. ej. se cambió en el
