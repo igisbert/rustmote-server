@@ -137,8 +137,7 @@ async function receiveOffer(offer, fromPopup) {
   if (pendingOffer) {
     const next = pendingOffer;
     pendingOffer = null;
-    if (getAutoReceive()) receiveOffer(next, false);
-    else showOfferPopup(next);
+    handleOffer(next);
   }
 }
 
@@ -171,10 +170,31 @@ function showOfferPopup(offer) {
   offerOk.focus({ preventScroll: true });
 }
 
-onFileOffer(offer => {
+// In the Android shell the native service owns reception: if the bridge
+// reports auto-receive, the service downloads to MediaStore, so ignore the
+// offer here (no popup, no double download). With the bridge present but
+// auto-receive off, always show the popup. In a plain browser (no bridge)
+// the localStorage setting decides, as before.
+function nativeAutoReceive() {
+  try {
+    return window.RustmoteNative?.autoReceive() ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function handleOffer(offer) {
+  const native = nativeAutoReceive();
+  if (native === true) return;
+  if (native === false) {
+    showOfferPopup(offer);
+    return;
+  }
   if (getAutoReceive()) receiveOffer(offer, false);
   else showOfferPopup(offer);
-});
+}
+
+onFileOffer(handleOffer);
 
 offerBox.addEventListener("click", e => {
   if (e.target === offerBox && !offerOk.disabled) hideOffer();
