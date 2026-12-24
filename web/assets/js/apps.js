@@ -179,11 +179,4 @@ function loadSearches() {
 }
 loadSearches();
 
-searchInput.addEventListener("keydown", e => {
-  if (e.key === "Enter" && searchTargets.length > 0) {
-    e.preventDefault();
-    runSearch(0);
-  }
-});
-
 onSync(() => { loadItems(); loadSearches(); });
