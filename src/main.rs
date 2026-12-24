@@ -8,6 +8,7 @@ use std::{
         Arc, Mutex,
         atomic::{AtomicBool, Ordering},
     },
+    time::Duration,
 };
 
 use axum::{
@@ -98,7 +99,10 @@ async fn main() {
         tls_port,
         tls_bound_port: std::sync::atomic::AtomicU16::new(tls_port),
         control: control_tx,
-        http: reqwest::Client::new(),
+        http: reqwest::Client::builder()
+            .timeout(Duration::from_secs(20))
+            .build()
+            .unwrap_or_else(|_| reqwest::Client::new()),
         events,
         file_offers,
         sent_files: Mutex::new(std::collections::HashMap::new()),

@@ -45,6 +45,8 @@
       background: var(--surface);
       border-radius: 50%;
 
+      &[data-state="off"], &[data-state="connecting"] { cursor: pointer; }
+
       .i-spin, .i-check, .i-x { display: none; }
 
       &[data-state="connecting"] .i-spin { display: block; }

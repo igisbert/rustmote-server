@@ -58,8 +58,21 @@ function startPing() {
     if (ws?.readyState !== 1) return;
     ws.send('{"t":"ping"}');
     clearTimeout(pongTimer);
-    pongTimer = setTimeout(() => ws.close(), 5000);
-  }, 20000);
+    pongTimer = setTimeout(() => reconnectNow(), 5000);
+  }, 10000);
+}
+
+// Fresh socket right now (what a page refresh does): drop any pending
+// backoff and any half-open zombie socket.
+export function reconnectNow() {
+  clearTimeout(retryTimer);
+  stopPing();
+  retryDelay = 1000;
+  if (ws && ws.readyState <= 1) {
+    ws.onclose = null;
+    try { ws.close(); } catch {}
+  }
+  connect();
 }
 
 function connect() {
@@ -85,11 +98,16 @@ function connect() {
       else if (m.t === "volume") volHandlers.forEach(fn => fn());
     } catch {}
   };
+  ws.onerror = () => {
+    try { ws.close(); } catch {}
+  };
   ws.onclose = () => {
     stopPing();
     setStatus("off", "Sin conexión, reintentando");
     retryTimer = setTimeout(connect, retryDelay);
-    retryDelay = Math.min(30000, retryDelay * 2);
+    // LAN reconnects are instant when the server is back; a long backoff
+    // only makes the spinner sit there for up to half a minute.
+    retryDelay = Math.min(5000, retryDelay * 2);
   };
 }
 connect();
@@ -99,11 +117,25 @@ connect();
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState !== "visible") return;
   runSync();
-  if (!ws || ws.readyState === 3) {
-    clearTimeout(retryTimer);
-    retryDelay = 1000;
-    connect();
+  if (!ws || ws.readyState !== 1) {
+    reconnectNow();
+  } else {
+    // Socket claims OPEN but may be a half-open zombie after sleep/roam:
+    // probe it now instead of waiting for the next scheduled ping.
+    try { ws.send('{"t":"ping"}'); } catch {}
+    clearTimeout(pongTimer);
+    pongTimer = setTimeout(() => {
+      if (ws?.readyState === 1) reconnectNow();
+    }, 2500);
   }
+});
+
+// Network came (back) up: reconnect immediately, don't sit out a backoff.
+window.addEventListener("online", () => reconnectNow());
+
+// Tap the status icon to force a reconnect when not connected.
+statusEl.addEventListener("click", () => {
+  if (ws?.readyState !== 1) reconnectNow();
 });
 
 export const send = o => {

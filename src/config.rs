@@ -126,8 +126,20 @@ pub(crate) fn load_config() -> (Config, PathBuf) {
     }
     for path in &candidates {
         if path.exists() {
-            let cfg: Config = toml::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
-            return (cfg, path.clone());
+            let parsed = std::fs::read_to_string(path)
+                .ok()
+                .and_then(|text| toml::from_str::<Config>(&text).ok());
+            match parsed {
+                Some(cfg) => return (cfg, path.clone()),
+                None => {
+                    // Corrupt/hand-edited config must not take the whole app
+                    // down (invisible in release builds): keep a backup and
+                    // fall through to the next candidate / defaults.
+                    eprintln!("warning: ignoring unreadable config {}", path.display());
+                    let backup = path.with_extension("toml.bak");
+                    let _ = std::fs::copy(path, &backup);
+                }
+            }
         }
     }
     // First run anywhere: create the install folder and keep settings there.
