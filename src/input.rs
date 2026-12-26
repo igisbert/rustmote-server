@@ -269,10 +269,10 @@ fn handle(m: Msg, a: &App) {
                     } else if let Some(p) = crate::programs::resolve_bare(c) {
                         let _ = open::that(&p);
                     } else {
-                        let _ = Command::new("cmd")
-                            .args(["/C", "start", "", c])
-                            .creation_flags(CREATE_NO_WINDOW)
-                            .spawn();
+                        // No shell involved: ShellExecute treats the value as
+                        // a plain program name, so metacharacters in a
+                        // hand-edited config cannot inject extra commands.
+                        let _ = open::that(c);
                     }
                 }
             }

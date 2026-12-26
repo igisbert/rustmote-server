@@ -1,6 +1,16 @@
 import { token, send, onSync } from "./connection.js";
 
 // ── Iconos ──
+// Server-supplied SVGs are rendered as <img> data URIs, never innerHTML:
+// an SVG file with <script>/on* attributes must not execute in the app.
+function svgIconImg(svg) {
+  const img = document.createElement("img");
+  img.className = "svg-icon";
+  img.alt = "";
+  img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  return img;
+}
+
 function hintEl(texto) {
   const p = document.createElement("p");
   p.className = "hint";
@@ -28,8 +38,8 @@ function loadItems() {
           img.src = `/api/item-icon?i=${i}&t=${encodeURIComponent(token || "")}`;
           img.alt = "";
           iconSpan.append(img);
-        } else {
-          iconSpan.innerHTML = it.iconSvg || "";
+        } else if (it.iconSvg) {
+          iconSpan.append(svgIconImg(it.iconSvg));
         }
         const label = document.createElement("span");
         label.textContent = it.name;
@@ -155,7 +165,7 @@ function loadSearches() {
         b.type = "button";
         const iconSpan = document.createElement("span");
         iconSpan.className = "launcher-icon";
-        iconSpan.innerHTML = s.iconSvg || "";
+        if (s.iconSvg) iconSpan.append(svgIconImg(s.iconSvg));
         const label = document.createElement("span");
         label.textContent = s.name;
         b.append(iconSpan, label);

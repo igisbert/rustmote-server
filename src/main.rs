@@ -13,6 +13,7 @@ use std::{
 
 use axum::{
     Router,
+    response::IntoResponse,
     routing::{get, post},
 };
 use enigo::{Enigo, Settings};
@@ -252,6 +253,30 @@ async fn stop_server(handle: ServerHandle) {
     }
 }
 
+// CSRF guard for state-changing loopback endpoints (see setup.rs).
+// Browsers always send Origin/Sec-Fetch-Site on POSTs; our own --send
+// client sends neither and passes on its loopback Host alone.
+async fn csrf_guard(
+    req: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> axum::response::Response {
+    let path = req.uri().path();
+    let guarded = (req.method() == axum::http::Method::POST
+        && (path == "/setup" || path.starts_with("/setup/") || path.starts_with("/api/files/send/")))
+        || (req.method() == axum::http::Method::GET && path == "/setup/export");
+    if !guarded {
+        return next.run(req).await;
+    }
+    let addr = req
+        .extensions()
+        .get::<axum::extract::ConnectInfo<SocketAddr>>()
+        .map(|c| c.0);
+    match addr {
+        Some(addr) if setup::loopback_csrf_ok(&addr, req.headers()) => next.run(req).await,
+        _ => axum::http::StatusCode::FORBIDDEN.into_response(),
+    }
+}
+
 fn build_router(app: Arc<App>, https: bool) -> Router {
     Router::new()
         .route("/", get(index))
@@ -327,6 +352,7 @@ fn build_router(app: Arc<App>, https: bool) -> Router {
         .route("/assets/js/index.js", get(web::index_js))
         .route("/assets/js/settings.js", get(web::settings_js))
         .route("/assets/js/media.js", get(web::media_js))
+        .layer(axum::middleware::from_fn(csrf_guard))
         // upgrade-insecure-requests must only go out over TLS: over plain
         // HTTP it upgrades every subresource to HTTPS on this same plain
         // port (ERR_SSL_PROTOCOL_ERROR on all assets). The TLS router gets

@@ -53,14 +53,32 @@ pub(crate) fn token_is_set(token: &str) -> bool {
     !token.is_empty() && !token.starts_with(PLACEHOLDER_TOKEN_PREFIX)
 }
 
+fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+    let mut diff = a.len() ^ b.len();
+    for i in 0..a.len().max(b.len()) {
+        diff |= a.get(i).copied().unwrap_or(0) as usize ^ b.get(i).copied().unwrap_or(0) as usize;
+    }
+    diff == 0
+}
+
 pub(crate) fn ok(app: &App, q: &HashMap<String, String>) -> bool {
     let token = app.token.lock().unwrap();
-    token_is_set(&token) && q.get("t") == Some(&*token)
+    token_is_set(&token)
+        && q.get("t")
+            .map_or(false, |given| constant_time_eq(given.as_bytes(), token.as_bytes()))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn constant_time_eq_matches_only_identical_bytes() {
+        assert!(constant_time_eq(b"abc123", b"abc123"));
+        assert!(!constant_time_eq(b"abc123", b"abc124"));
+        assert!(!constant_time_eq(b"abc123", b"abc12"));
+        assert!(!constant_time_eq(b"", b"x"));
+    }
 
     #[test]
     fn token_is_set_rejects_empty_and_placeholder() {

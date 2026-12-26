@@ -7,7 +7,7 @@ pub const MIN_PORT: u16 = 1024;
 pub const MAX_NAME_LEN: usize = 60;
 pub const MAX_VALUE_LEN: usize = 500;
 
-pub const MIN_TOKEN_LEN: usize = 4;
+pub const MIN_TOKEN_LEN: usize = 8;
 pub const MAX_TOKEN_LEN: usize = 128;
 pub const PLACEHOLDER_TOKEN_PREFIX: &str = "pon-aqui";
 

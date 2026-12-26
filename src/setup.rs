@@ -7,7 +7,7 @@ use std::{
 use axum::{
     Json,
     extract::{ConnectInfo, Form, Query, State},
-    http::{StatusCode, header},
+    http::{HeaderMap, StatusCode, header},
     response::{Html, IntoResponse, Redirect},
 };
 use serde::Deserialize;
@@ -21,6 +21,41 @@ use crate::icons::{
 };
 use crate::presets::{PRESETS, SEARCH_PRESETS};
 use crate::state::{App, ControlCommand, token_is_set};
+
+// CSRF guard for loopback POSTs (see prompt_server.md §Lote 1.1):
+// - peer must be loopback and Host must be a literal loopback name
+//   (kills DNS-rebinding, where Host would be the attacker's domain);
+// - if the request carries Origin it must match the Host exactly
+//   (a cross-site form/fetch always sends the attacker's origin);
+// - else if Sec-Fetch-Site is present it must be same-origin;
+// - no Origin/Sec-Fetch-Site at all (our own --send client, curl) passes:
+//   a non-browser local caller is already trusted code on this machine.
+pub(crate) fn loopback_csrf_ok(addr: &SocketAddr, headers: &HeaderMap) -> bool {
+    if !addr.ip().is_loopback() {
+        return false;
+    }
+    let Some(host) = headers.get(header::HOST).and_then(|v| v.to_str().ok()) else {
+        return false;
+    };
+    let host_name = if let Some(rest) = host.strip_prefix('[') {
+        rest.split(']').next().unwrap_or("")
+    } else {
+        host.rsplit_once(':').map(|(name, _)| name).unwrap_or(host)
+    };
+    if !matches!(
+        host_name.to_ascii_lowercase().as_str(),
+        "127.0.0.1" | "localhost" | "::1"
+    ) {
+        return false;
+    }
+    if let Some(origin) = headers.get(header::ORIGIN).and_then(|v| v.to_str().ok()) {
+        return origin == format!("http://{host}") || origin == format!("https://{host}");
+    }
+    if let Some(site) = headers.get("sec-fetch-site").and_then(|v| v.to_str().ok()) {
+        return site == "same-origin";
+    }
+    true
+}
 #[derive(Deserialize)]
 pub(crate) struct SetupForm {
     token: String,
@@ -95,6 +130,18 @@ fn validate_item(form: &ItemForm, custom: &[CustomIcon]) -> Result<Item, String>
                 .strip_prefix('"')
                 .and_then(|v| v.strip_suffix('"'))
                 .unwrap_or(value);
+            // Shell metacharacters have no place in a launch command: the
+            // value goes to ShellExecute (never a shell), and rejecting
+            // them here keeps hand-edited configs honest too.
+            if unquoted
+                .chars()
+                .any(|c| matches!(c, '&' | '|' | '^' | '%' | '"' | '<' | '>') || c.is_control())
+            {
+                return Err(
+                    "El comando contiene caracteres no permitidos (& | ^ % \" < >)."
+                        .into(),
+                );
+            }
             Ok(Item {
                 name: name.into(),
                 icon,
@@ -1095,6 +1142,56 @@ mod tests {
             url_template: url_template.into(),
             results_in_mobile: false,
         }
+    }
+
+    #[test]
+    fn csrf_guard_allows_same_origin_and_browserless_clients() {
+        let addr: SocketAddr = "127.0.0.1:1234".parse().unwrap();
+        let headers = |pairs: &[(&'static str, &'static str)]| {
+            let mut h = HeaderMap::new();
+            for (k, v) in pairs {
+                h.insert(
+                    axum::http::HeaderName::from_static(k),
+                    axum::http::HeaderValue::from_str(v).unwrap(),
+                );
+            }
+            h
+        };
+        // Legitimate /setup form (same-origin Origin + loopback Host)
+        assert!(loopback_csrf_ok(
+            &addr,
+            &headers(&[
+                ("host", "127.0.0.1:48173"),
+                ("origin", "http://127.0.0.1:48173"),
+            ])
+        ));
+        // Our own --send client: Host only, no browser headers
+        assert!(loopback_csrf_ok(
+            &addr,
+            &headers(&[("host", "127.0.0.1:48173")])
+        ));
+        // Cross-site POST: attacker Origin
+        assert!(!loopback_csrf_ok(
+            &addr,
+            &headers(&[
+                ("host", "127.0.0.1:48173"),
+                ("origin", "https://evil.example"),
+            ])
+        ));
+        // DNS rebinding: Host is the attacker's domain
+        assert!(!loopback_csrf_ok(
+            &addr,
+            &headers(&[
+                ("host", "evil.example:48173"),
+                ("origin", "http://evil.example:48173"),
+            ])
+        ));
+        // Non-loopback peer never passes
+        let remote: SocketAddr = "192.168.1.50:1234".parse().unwrap();
+        assert!(!loopback_csrf_ok(
+            &remote,
+            &headers(&[("host", "127.0.0.1:48173")])
+        ));
     }
 
     #[test]
