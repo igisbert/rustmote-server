@@ -5,6 +5,7 @@ const devicesEl = document.getElementById("audio-devices");
 const slider = document.getElementById("vol-slider");
 const muteBtn = document.getElementById("mute-btn");
 const auth = () => `t=${encodeURIComponent(token || "")}`;
+const CHECK_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 
 // Dispositivos ocultados a mano desde los ajustes (ids de endpoint).
 const HIDDEN_AUDIO_KEY = "mando_hidden_audio";
@@ -37,7 +38,7 @@ export async function loadAudio() {
       if (current) {
         const tick = document.createElement("span");
         tick.className = "tick";
-        tick.textContent = "✓";
+        tick.innerHTML = CHECK_SVG;
         b.append(tick);
       }
       b.onclick = async () => {

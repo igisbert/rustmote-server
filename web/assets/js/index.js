@@ -59,6 +59,7 @@ const offerOk = document.getElementById("file-offer-ok");
 const offerNo = document.getElementById("file-offer-no");
 let currentOffer = null;
 
+const CHECK_SVG = '<svg class="inline-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 const offerToast = document.getElementById("file-toast");
 const offerToastText = document.getElementById("file-toast-text");
 let receiving = false;
@@ -121,18 +122,24 @@ async function receiveOffer(offer, fromPopup) {
   receiving = false;
   if (fromPopup) {
     offerNo.disabled = false;
-    offerText.textContent = failed ? `Error al recibir (${failed} de ${offer.files.length}).` : "Recibidos ✓";
+    if (failed) {
+      offerText.textContent = `Error al recibir (${failed} de ${offer.files.length}).`;
+    } else {
+      offerText.innerHTML = `Recibidos ${CHECK_SVG}`;
+    }
     if (!failed) {
       setTimeout(hideOffer, 1600);
     } else {
       offerOk.disabled = false;
       offerOk.textContent = "Reintentar";
     }
+  } else if (failed) {
+    showToast(`Error al recibir (${failed} de ${offer.files.length}).`, 3000);
   } else {
-    showToast(
-      failed ? `Error al recibir (${failed} de ${offer.files.length}).` : "Recibidos ✓",
-      failed ? 3000 : 1600,
-    );
+    offerToastText.innerHTML = `Recibidos ${CHECK_SVG}`;
+    offerToast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { offerToast.hidden = true; }, 1600);
   }
   if (pendingOffer) {
     const next = pendingOffer;

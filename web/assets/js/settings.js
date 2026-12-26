@@ -215,6 +215,7 @@ sens.oninput = () => {
 };
 
 // ── Audio: ocultar dispositivos de la lista de Media (localStorage) ──
+const CHECK_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
 const EYE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="3"/></svg>';
 const EYE_OFF_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="3"/><path d="m4 4 16 16"/></svg>';
 
@@ -235,7 +236,7 @@ async function loadAudioVisibility() {
       if (d.id === state.default_id) {
         const tick = document.createElement("span");
         tick.className = "tick";
-        tick.textContent = "✓";
+        tick.innerHTML = CHECK_SVG;
         row.append(tick);
       }
       const btn = document.createElement("button");
