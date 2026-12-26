@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 
 use crate::config::Item;
 
+#[derive(Clone)]
 pub(crate) struct CustomIcon {
     pub(crate) key: String,
     // The whole <svg>…</svg> from the file, verbatim: its root carries

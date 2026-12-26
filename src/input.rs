@@ -142,9 +142,12 @@ pub(crate) async fn ws(
 }
 
 fn handle(m: Msg, a: &App) {
-    let mut e = a.enigo.lock().unwrap();
+    // The enigo lock is taken only inside the arms that actually inject
+    // input, and dropped before any I/O-adjacent work (process launches,
+    // monitor enumeration) so a slow launch never freezes the mouse.
     match m {
         Msg::Move { dx, dy } => {
+            let mut e = a.enigo.lock().unwrap();
             let _ = e.move_mouse(dx, dy, Coordinate::Rel);
         }
         Msg::Click { b } => {
@@ -153,6 +156,7 @@ fn handle(m: Msg, a: &App) {
                 "middle" => Button::Middle,
                 _ => Button::Left,
             };
+            let mut e = a.enigo.lock().unwrap();
             let _ = e.button(btn, Direction::Click);
         }
         Msg::Ping => {} // respondido en el bucle ws (pong)
@@ -162,10 +166,14 @@ fn handle(m: Msg, a: &App) {
             } else {
                 Direction::Release
             };
-            let _ = e.button(Button::Left, dir);
+            {
+                let mut e = a.enigo.lock().unwrap();
+                let _ = e.button(Button::Left, dir);
+            }
             *a.drag_held.lock().unwrap() = down;
         }
         Msg::Scroll { dy, ctrl } => {
+            let mut e = a.enigo.lock().unwrap();
             if ctrl {
                 let _ = e.key(Key::Control, Direction::Press);
                 let _ = e.scroll(dy, Axis::Vertical);
@@ -175,9 +183,11 @@ fn handle(m: Msg, a: &App) {
             }
         }
         Msg::Text { s } => {
+            let mut e = a.enigo.lock().unwrap();
             let _ = e.text(&s);
         }
         Msg::Key { k } => {
+            let mut e = a.enigo.lock().unwrap();
             // Two-key combos: hold the modifier, tap the key, release.
             // Win+Tab abre la Vista de tareas y se queda abierta sola:
             // sin modificadores retenidos no hay estado que desincronizar.
@@ -280,7 +290,8 @@ fn handle(m: Msg, a: &App) {
         Msg::SearchOpen { i, q } => {
             let query = q.trim();
             if !query.is_empty() {
-                if let Some(s) = a.searches.lock().unwrap().get(i).cloned() {
+                let found = a.searches.lock().unwrap().get(i).cloned();
+                if let Some(s) = found {
                     let url = build_search_url(&s.url_template, query);
                     let _ = open::that(&url);
                 }
@@ -299,6 +310,7 @@ fn handle(m: Msg, a: &App) {
                 {
                     let abs_x = mx + (rx.clamp(0.0, 1.0) * mw as f64).round() as i32;
                     let abs_y = my + (ry.clamp(0.0, 1.0) * mh as f64).round() as i32;
+                    let mut e = a.enigo.lock().unwrap();
                     let _ = e.move_mouse(abs_x, abs_y, Coordinate::Abs);
                     let btn = if right { Button::Right } else { Button::Left };
                     let _ = e.button(btn, Direction::Click);

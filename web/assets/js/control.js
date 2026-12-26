@@ -205,7 +205,10 @@ async function doSchedule() {
     schedOffset = j.server_now - Date.now() / 1000;
     storeSched();
     showSched();
-  } catch {}
+  } catch {
+    schedBtn.textContent = "Error al programar";
+    setTimeout(() => { schedBtn.innerHTML = schedOriginal; }, 2500);
+  }
 }
 schedMin.oninput = refreshSchedLabel;
 const schedOriginal = schedBtn.innerHTML;
@@ -229,8 +232,13 @@ schedBtn.onclick = () => {
 };
 schedCancel.onclick = async () => {
   try {
-    await fetch(`/api/power/cancel?${schedAuth()}`, { method: "POST" });
-  } catch {}
-  clearSched();
+    const r = await fetch(`/api/power/cancel?${schedAuth()}`, { method: "POST" });
+    if (!r.ok) throw new Error(r.status);
+    clearSched();
+  } catch {
+    const original = schedCancel.textContent;
+    schedCancel.textContent = "Error al cancelar";
+    setTimeout(() => { schedCancel.textContent = original; }, 2500);
+  }
 };
 loadSchedule();

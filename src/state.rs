@@ -24,7 +24,7 @@ pub(crate) struct App {
     // Mutable so the local setup page can change the token without a restart.
     pub(crate) token: Mutex<String>,
     pub(crate) port: Mutex<u16>,
-    pub(crate) bound_port: u16,
+    pub(crate) bound_port: AtomicU16,
     pub(crate) config_path: PathBuf,
     pub(crate) icons_dir: PathBuf,
     pub(crate) enigo: Mutex<enigo::Enigo>,

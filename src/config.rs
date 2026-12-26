@@ -1,5 +1,9 @@
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
+use windows::{
+    Win32::UI::WindowsAndMessaging::{MB_ICONWARNING, MB_OK, MESSAGEBOX_STYLE, MessageBoxW},
+    core::PCWSTR,
+};
 
 use crate::constants::DEFAULT_PORT;
 use crate::state::App;
@@ -113,6 +117,19 @@ fn exe_dir() -> Option<PathBuf> {
         .and_then(|p| p.parent().map(|d| d.to_path_buf()))
 }
 
+fn warn_box(text: &str) {
+    let wide: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
+    let style: MESSAGEBOX_STYLE = MB_OK | MB_ICONWARNING;
+    unsafe {
+        let _ = MessageBoxW(
+            None,
+            PCWSTR(wide.as_ptr()),
+            windows::core::w!("Rustmote"),
+            style,
+        );
+    }
+}
+
 pub(crate) fn load_config() -> (Config, PathBuf) {
     let mut candidates: Vec<PathBuf> = Vec::new();
     if let Some(home) = home_data_dir() {
@@ -133,11 +150,22 @@ pub(crate) fn load_config() -> (Config, PathBuf) {
                 Some(cfg) => return (cfg, path.clone()),
                 None => {
                     // Corrupt/hand-edited config must not take the whole app
-                    // down (invisible in release builds): keep a backup and
-                    // fall through to the next candidate / defaults.
+                    // down (invisible in release builds): keep one backup
+                    // (never overwrite an existing one) and warn visibly,
+                    // then fall through to the next candidate / defaults.
                     eprintln!("warning: ignoring unreadable config {}", path.display());
                     let backup = path.with_extension("toml.bak");
-                    let _ = std::fs::copy(path, &backup);
+                    let backup_note = if backup.exists() {
+                        "Se conserva la copia de seguridad anterior."
+                    } else if std::fs::copy(path, &backup).is_ok() {
+                        "Se ha guardado una copia de seguridad (.bak)."
+                    } else {
+                        "No se pudo guardar copia de seguridad."
+                    };
+                    warn_box(&format!(
+                        "La configuración en\n{}\nno se pudo leer.\n\n{backup_note}\nRustmote seguirá con valores por defecto.",
+                        path.display()
+                    ));
                 }
             }
         }

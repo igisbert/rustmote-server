@@ -28,13 +28,21 @@ use windows::{
 use crate::state::{App, ok};
 
 fn percent_decode(s: &str) -> String {
+    fn hex_val(b: u8) -> Option<u8> {
+        match b {
+            b'0'..=b'9' => Some(b - b'0'),
+            b'a'..=b'f' => Some(b - b'a' + 10),
+            b'A'..=b'F' => Some(b - b'A' + 10),
+            _ => None,
+        }
+    }
     let bytes = s.as_bytes();
     let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
         if bytes[i] == b'%' && i + 2 < bytes.len() {
-            if let Ok(byte) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
-                out.push(byte);
+            if let (Some(hi), Some(lo)) = (hex_val(bytes[i + 1]), hex_val(bytes[i + 2])) {
+                out.push((hi << 4) | lo);
                 i += 3;
                 continue;
             }
@@ -73,9 +81,9 @@ fn downloads_dir() -> PathBuf {
         .unwrap_or_else(|| PathBuf::from("Downloads"))
 }
 
-fn unique_path(dir: &Path, name: &str) -> PathBuf {
+async fn unique_path(dir: &Path, name: &str) -> PathBuf {
     let candidate = dir.join(name);
-    if !candidate.exists() {
+    if !tokio::fs::try_exists(&candidate).await.unwrap_or(false) {
         return candidate;
     }
     let (stem, ext) = match name.rsplit_once('.') {
@@ -89,7 +97,7 @@ fn unique_path(dir: &Path, name: &str) -> PathBuf {
             format!("{stem} ({n}).{ext}")
         };
         let path = dir.join(&file);
-        if !path.exists() {
+        if !tokio::fs::try_exists(&path).await.unwrap_or(false) {
             return path;
         }
     }
@@ -135,10 +143,10 @@ pub(crate) async fn receive_file(
         return StatusCode::BAD_REQUEST.into_response();
     };
     let dir = downloads_dir();
-    if std::fs::create_dir_all(&dir).is_err() {
+    if tokio::fs::create_dir_all(&dir).await.is_err() {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     }
-    let path = unique_path(&dir, &name);
+    let path = unique_path(&dir, &name).await;
     if let Err(status) = write_body(&path, body).await {
         return status.into_response();
     }
@@ -168,9 +176,24 @@ fn valid_session_id(id: &str) -> bool {
         && id.chars().all(|c| c.is_ascii_hexdigit() || c == '-')
 }
 
-fn session_dir(app: &App, id: &str) -> PathBuf {
+fn transfers_root(app: &App) -> PathBuf {
     let base = app.config_path.parent().unwrap_or_else(|| Path::new("."));
-    base.join("tmp").join("transfers").join(id)
+    base.join("tmp").join("transfers")
+}
+
+fn session_dir(app: &App, id: &str) -> PathBuf {
+    transfers_root(app).join(id)
+}
+
+// No in-memory session survives a restart, so any transfer files left on
+// disk are stale by definition: wipe the whole area at startup.
+pub(crate) async fn cleanup_stale_transfers(app: &Arc<App>) {
+    let dir = transfers_root(app);
+    let _ = tokio::task::spawn_blocking(move || {
+        let _ = std::fs::remove_dir_all(&dir);
+        let _ = std::fs::create_dir_all(&dir);
+    })
+    .await;
 }
 
 fn schedule_session_cleanup(app: Arc<App>, id: String) {
@@ -190,7 +213,7 @@ pub(crate) async fn send_session_create(
     }
     let id = new_session_id();
     let dir = session_dir(&a, &id);
-    if std::fs::create_dir_all(&dir).is_err() {
+    if tokio::fs::create_dir_all(&dir).await.is_err() {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     }
     a.sent_files.lock().unwrap().insert(id.clone(), Vec::new());
@@ -218,13 +241,19 @@ pub(crate) async fn send_session_append(
         return StatusCode::BAD_REQUEST.into_response();
     };
     let dir = session_dir(&a, &id);
-    let path = unique_path(&dir, &name);
+    let path = unique_path(&dir, &name).await;
     if let Err(status) = write_body(&path, body).await {
         return status.into_response();
     }
-    let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+    let size = tokio::fs::metadata(&path).await.map(|m| m.len()).unwrap_or(0);
     let mut sessions = a.sent_files.lock().unwrap();
-    let files = sessions.get_mut(&id).unwrap();
+    // The session may have expired (10 min TTL) while a large upload was
+    // still streaming in: fail cleanly instead of panicking on unwrap.
+    let Some(files) = sessions.get_mut(&id) else {
+        // No await here while the guard exists (keeps the handler future
+        // Send); the orphan file is reclaimed by the TTL/startup cleanup.
+        return StatusCode::NOT_FOUND.into_response();
+    };
     files.push(path);
     let index = files.len() - 1;
     Json(serde_json::json!({ "index": index, "name": name, "size": size })).into_response()
@@ -241,7 +270,7 @@ pub(crate) async fn send_session_commit(
     if !valid_session_id(&id) {
         return StatusCode::NOT_FOUND.into_response();
     }
-    let files: Vec<(String, u64)> = {
+    let paths: Vec<PathBuf> = {
         let sessions = a.sent_files.lock().unwrap();
         let Some(paths) = sessions.get(&id) else {
             return StatusCode::NOT_FOUND.into_response();
@@ -249,18 +278,17 @@ pub(crate) async fn send_session_commit(
         if paths.is_empty() {
             return StatusCode::BAD_REQUEST.into_response();
         }
-        paths
-            .iter()
-            .map(|p| {
-                (
-                    p.file_name()
-                        .map(|n| n.to_string_lossy().into_owned())
-                        .unwrap_or_default(),
-                    std::fs::metadata(p).map(|m| m.len()).unwrap_or(0),
-                )
-            })
-            .collect()
+        paths.clone()
     };
+    let mut files: Vec<(String, u64)> = Vec::with_capacity(paths.len());
+    for p in &paths {
+        files.push((
+            p.file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            tokio::fs::metadata(p).await.map(|m| m.len()).unwrap_or(0),
+        ));
+    }
     let from = std::env::var("COMPUTERNAME")
         .ok()
         .map(|n| n.trim().to_string())
@@ -314,7 +342,7 @@ pub(crate) async fn send_file_download(
     let Some(path) = path else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let size = std::fs::metadata(&path).map(|m| m.len()).unwrap_or(0);
+    let size = tokio::fs::metadata(&path).await.map(|m| m.len()).unwrap_or(0);
     let file = match tokio::fs::File::open(&path).await {
         Ok(f) => f,
         Err(_) => return StatusCode::NOT_FOUND.into_response(),
@@ -356,7 +384,7 @@ pub(crate) async fn send_file_download(
 // it first if needed), uploads the single file as a one-file session and
 // commits it. One invocation = one file; packs go through the Server page.
 
-fn notify(text: &str, error: bool) {
+pub(crate) fn notify(text: &str, error: bool) {
     let wide: Vec<u16> = text.encode_utf16().chain(std::iter::once(0)).collect();
     let style: MESSAGEBOX_STYLE = if error {
         MB_OK | MB_ICONERROR
@@ -545,6 +573,14 @@ pub(crate) async fn send_one_from_explorer(raw_path: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn percent_decode_handles_multibyte_and_bad_escapes() {
+        assert_eq!(percent_decode("Jos%C3%A9"), "José");
+        assert_eq!(percent_decode("100%"), "100%");
+        assert_eq!(percent_decode("%zz"), "%zz");
+        assert_eq!(percent_decode("á"), "á");
+    }
 
     #[test]
     fn sanitize_keeps_only_the_final_component() {

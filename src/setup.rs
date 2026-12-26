@@ -365,7 +365,7 @@ fn qr_section(app: &App) -> String {
             app.tls_bound_port.load(Ordering::Relaxed),
         )
     } else {
-        ("http", app.bound_port)
+        ("http", app.bound_port.load(Ordering::Relaxed))
     };
     let url = format!("{scheme}://{ip}:{qr_port}/?t={token}");
     let Ok(qr) = qrcode::QrCode::new(&url) else {
@@ -398,7 +398,7 @@ fn server_info_section(app: &App) -> String {
          <p><span>Iconos cargados:</span> {} en <code>{}</code></p>\
          </div>",
         html_escape(&app.config_path.display().to_string()),
-        app.bound_port,
+        app.bound_port.load(Ordering::Relaxed),
         app.custom_icons.len(),
         html_escape(&app.icons_dir.display().to_string()),
     )
@@ -993,7 +993,7 @@ fn https_section(app: &App) -> String {
         html.push_str(&format!(
             "<p><strong>HTTPS activo</strong> en el puerto {}. HTTP sigue funcionando en el {}. Certificado válido para: {}.</p>",
             status.bound_port,
-            app.bound_port,
+            app.bound_port.load(Ordering::Relaxed),
             html_escape(&status.covered_ips.join(", "))
         ));
         if !status.ip_covered {
@@ -1022,7 +1022,8 @@ fn https_section(app: &App) -> String {
     if status.has_certs {
         let ca_url = format!(
             "http://{}:{}/setup/https/ca.crt",
-            status.primary_ip, app.bound_port
+            status.primary_ip,
+            app.bound_port.load(Ordering::Relaxed)
         );
         let ca_qr = qrcode::QrCode::new(&ca_url)
             .map(|qr| {
@@ -1056,7 +1057,11 @@ pub(crate) async fn https_activate(
     if !addr.ip().is_loopback() {
         return StatusCode::FORBIDDEN.into_response();
     }
-    if let Err(e) = crate::tls::ensure_certs(&a, false) {
+    let ensured = {
+        let app = a.clone();
+        tokio::task::spawn_blocking(move || crate::tls::ensure_certs(&app, false)).await
+    };
+    if let Err(e) = ensured.map_err(|e| e.to_string()).and_then(|r| r) {
         return error_page(
             StatusCode::INTERNAL_SERVER_ERROR,
             &format!("No se pudo generar el certificado: {e}"),
@@ -1108,7 +1113,11 @@ pub(crate) async fn https_regenerate(
     if !addr.ip().is_loopback() {
         return StatusCode::FORBIDDEN.into_response();
     }
-    match crate::tls::ensure_certs(&a, true) {
+    let ensured = {
+        let app = a.clone();
+        tokio::task::spawn_blocking(move || crate::tls::ensure_certs(&app, true)).await
+    };
+    match ensured.map_err(|e| e.to_string()).and_then(|r| r) {
         Ok(_) => {
             let _ = a.control.send(ControlCommand::RefreshListeners);
             Redirect::to("/setup#https").into_response()

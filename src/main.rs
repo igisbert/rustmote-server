@@ -83,16 +83,27 @@ async fn main() {
     let (file_offers, _) = tokio::sync::broadcast::channel(16);
     let (control_tx, mut control_rx) = tokio::sync::mpsc::unbounded_channel::<state::ControlCommand>();
     let tls_port = tls::tls_port_for(port);
+    // No panic in release (no console to see it): explain and exit clean.
+    let enigo = match Enigo::new(&Settings::default()) {
+        Ok(e) => e,
+        Err(err) => {
+            files::notify(
+                &format!("No se pudo iniciar el control del ratón y el teclado:\n{err}\n\nRustmote se cerrará."),
+                true,
+            );
+            return;
+        }
+    };
     let app = Arc::new(App {
         items: Mutex::new(cfg.items),
         searches: Mutex::new(cfg.searches),
         custom_icons,
         token: Mutex::new(cfg.token),
         port: Mutex::new(port),
-        bound_port: port,
+        bound_port: std::sync::atomic::AtomicU16::new(port),
         config_path,
         icons_dir,
-        enigo: Mutex::new(Enigo::new(&Settings::default()).unwrap()),
+        enigo: Mutex::new(enigo),
         drag_held: Mutex::new(false),
         shutdown_at: Mutex::new(None),
         volume_sync: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(cfg.volume_sync)),
@@ -108,6 +119,8 @@ async fn main() {
         file_offers,
         sent_files: Mutex::new(std::collections::HashMap::new()),
     });
+
+    files::cleanup_stale_transfers(&app).await;
 
     bluetooth::watch(app.events.clone());
     audio::watch_volume(app.events.clone(), app.volume_sync.clone());
@@ -125,8 +138,8 @@ async fn main() {
     let tray_running = server_running.clone();
     tokio::task::spawn_blocking(move || tray::run(tray_tx, tray_running));
 
-    let mut server = Some(start_server(app.clone(), port));
-    server_running.store(true, Ordering::Relaxed);
+    let mut server = start_server(app.clone(), *app.port.lock().unwrap()).await;
+    server_running.store(server.is_some(), Ordering::Relaxed);
 
     loop {
         tokio::select! {
@@ -135,25 +148,31 @@ async fn main() {
                 match cmd {
                     tray::TrayCommand::OpenSetup => {
                         if server.is_none() {
-                            server = Some(start_server(app.clone(), port));
-                            server_running.store(true, Ordering::Relaxed);
+                            server = start_server(app.clone(), *app.port.lock().unwrap()).await;
+                            server_running.store(server.is_some(), Ordering::Relaxed);
                         }
-                        let _ = open::that(format!("http://127.0.0.1:{port}/setup"));
+                        let _ = open::that(format!(
+                            "http://127.0.0.1:{}/setup",
+                            app.port.lock().unwrap()
+                        ));
                     }
                     tray::TrayCommand::OpenFiles => {
                         if server.is_none() {
-                            server = Some(start_server(app.clone(), port));
-                            server_running.store(true, Ordering::Relaxed);
+                            server = start_server(app.clone(), *app.port.lock().unwrap()).await;
+                            server_running.store(server.is_some(), Ordering::Relaxed);
                         }
-                        let _ = open::that(format!("http://127.0.0.1:{port}/setup#archivos"));
+                        let _ = open::that(format!(
+                            "http://127.0.0.1:{}/setup#archivos",
+                            app.port.lock().unwrap()
+                        ));
                     }
                     tray::TrayCommand::ToggleServer => {
                         if let Some(handle) = server.take() {
                             stop_server(handle).await;
                             server_running.store(false, Ordering::Relaxed);
                         } else {
-                            server = Some(start_server(app.clone(), port));
-                            server_running.store(true, Ordering::Relaxed);
+                            server = start_server(app.clone(), *app.port.lock().unwrap()).await;
+                            server_running.store(server.is_some(), Ordering::Relaxed);
                         }
                     }
                     tray::TrayCommand::Exit => {
@@ -172,8 +191,8 @@ async fn main() {
                     if let Some(handle) = server.take() {
                         stop_server(handle).await;
                     }
-                    server = Some(start_server(app.clone(), port));
-                    server_running.store(true, Ordering::Relaxed);
+                    server = start_server(app.clone(), *app.port.lock().unwrap()).await;
+                    server_running.store(server.is_some(), Ordering::Relaxed);
                 }
             }
         }
@@ -185,13 +204,28 @@ struct ServerHandle {
     tasks: Vec<tokio::task::JoinHandle<std::io::Result<()>>>,
 }
 
-fn start_server(app: Arc<App>, port: u16) -> ServerHandle {
+async fn start_server(app: Arc<App>, port: u16) -> Option<ServerHandle> {
     let (shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);
+
+    // Bind HTTP first and *report* failure visibly: a silently dead
+    // listener behind a tray icon that says "running" is the worst state.
+    let listener = match tokio::net::TcpListener::bind(("0.0.0.0", port)).await {
+        Ok(l) => l,
+        Err(e) => {
+            files::notify(
+                &format!(
+                    "No se pudo abrir el puerto HTTP {port}:\n{e}\n\nPuede que ya esté en uso. El servidor no ha arrancado."
+                ),
+                true,
+            );
+            return None;
+        }
+    };
+    app.bound_port.store(port, Ordering::Relaxed);
 
     let mut rx_http = shutdown_rx.clone();
     let http_router = build_router(app.clone(), false);
     let mut tasks = vec![tokio::spawn(async move {
-        let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
         axum::serve(
             listener,
             http_router.into_make_service_with_connect_info::<SocketAddr>(),
@@ -203,40 +237,63 @@ fn start_server(app: Arc<App>, port: u16) -> ServerHandle {
     })];
 
     if app.tls_enabled.load(Ordering::Relaxed) {
-        if tls::ensure_certs(&app, false).is_ok() && tls::has_certs(&app) {
-          if let Some(tls_port) = tls::find_tls_port(app.tls_port) {
-            app.tls_bound_port.store(tls_port, Ordering::Relaxed);
-            let (cert, key) = tls::cert_paths(&app);
-            let tls_router = build_router(app.clone(), true);
-            let mut rx_tls = shutdown_rx.clone();
-            tasks.push(tokio::spawn(async move {
-                let config =
-                    axum_server::tls_rustls::RustlsConfig::from_pem_file(cert, key)
-                        .await
-                        .map_err(std::io::Error::other)?;
-                let shutdown_handle = axum_server::Handle::new();
-                let server = axum_server::bind_rustls(
-                    SocketAddr::from(([0, 0, 0, 0], tls_port)),
-                    config,
-                )
-                .handle(shutdown_handle.clone());
-                tokio::spawn(async move {
-                    let _ = rx_tls.wait_for(|v| *v).await;
-                    shutdown_handle
-                        .graceful_shutdown(Some(std::time::Duration::from_secs(3)));
-                });
-                server
-                    .serve(tls_router.into_make_service_with_connect_info::<SocketAddr>())
-                    .await
-            }));
-          }
+        let ensured = {
+            let app2 = app.clone();
+            tokio::task::spawn_blocking(move || tls::ensure_certs(&app2, false)).await
+        };
+        if matches!(ensured, Ok(Ok(_))) && tls::has_certs(&app) {
+            match tls::find_tls_listener(tls::tls_port_for(port)) {
+                Some((tls_port, tls_listener)) => {
+                    let (cert, key) = tls::cert_paths(&app);
+                    match axum_server::tls_rustls::RustlsConfig::from_pem_file(cert, key).await {
+                        Ok(config) => {
+                            app.tls_bound_port.store(tls_port, Ordering::Relaxed);
+                            let tls_router = build_router(app.clone(), true);
+                            let mut rx_tls = shutdown_rx.clone();
+                            tasks.push(tokio::spawn(async move {
+                                let shutdown_handle = axum_server::Handle::new();
+                                let server =
+                                    axum_server::tls_rustls::from_tcp_rustls(tls_listener, config)
+                                        .handle(shutdown_handle.clone());
+                                tokio::spawn(async move {
+                                    let _ = rx_tls.wait_for(|v| *v).await;
+                                    shutdown_handle.graceful_shutdown(Some(Duration::from_secs(3)));
+                                });
+                                server
+                                    .serve(
+                                        tls_router
+                                            .into_make_service_with_connect_info::<SocketAddr>(),
+                                    )
+                                    .await
+                            }));
+                        }
+                        Err(e) => {
+                            files::notify(
+                                &format!("HTTPS no arrancó (certificado inválido):\n{e}\n\nEl HTTP sigue funcionando."),
+                                true,
+                            );
+                        }
+                    }
+                }
+                None => {
+                    files::notify(
+                        "HTTPS está activado, pero no se encontró ningún puerto libre cerca del configurado.\nEl HTTP sigue funcionando.",
+                        true,
+                    );
+                }
+            }
+        } else {
+            files::notify(
+                "HTTPS está activado, pero no se pudieron preparar los certificados.\nEl HTTP sigue funcionando.",
+                true,
+            );
         }
     }
 
-    ServerHandle {
+    Some(ServerHandle {
         shutdown: shutdown_tx,
         tasks,
-    }
+    })
 }
 
 async fn stop_server(handle: ServerHandle) {

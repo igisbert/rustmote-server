@@ -93,27 +93,32 @@ pub(crate) async fn items(
     if !ok(&a, &q) {
         return StatusCode::UNAUTHORIZED.into_response();
     }
-    let v: Vec<_> = a
-        .items
-        .lock()
-        .unwrap()
-        .iter()
-        .map(|i| {
-            let icon_key = resolve_icon_key(i, &a.custom_icons);
-            // El PNG del ejecutable solo entra si no hay icono de marca/manual:
-            // lo de la carpeta icons/ siempre manda sobre lo extraído.
-            let exe_icon = matches!(icon_key.as_str(), "generic-web" | "generic-app")
-                && i.cmd
-                    .as_deref()
-                    .is_some_and(|c| crate::programs::exe_icon_png(c).is_some());
-            serde_json::json!({
-                "name": i.name,
-                "icon": icon_key,
-                "iconSvg": icon_svg(i, &a.custom_icons),
-                "exeIcon": exe_icon,
+    // Clone first, then do the (potentially slow) exe-icon extraction off
+    // the lock and off the async runtime's blocking path.
+    let items = a.items.lock().unwrap().clone();
+    let custom_icons = a.custom_icons.clone();
+    let v = tokio::task::spawn_blocking(move || {
+        items
+            .iter()
+            .map(|i| {
+                let icon_key = resolve_icon_key(i, &custom_icons);
+                // El PNG del ejecutable solo entra si no hay icono de marca/manual:
+                // lo de la carpeta icons/ siempre manda sobre lo extraído.
+                let exe_icon = matches!(icon_key.as_str(), "generic-web" | "generic-app")
+                    && i.cmd
+                        .as_deref()
+                        .is_some_and(|c| crate::programs::exe_icon_png(c).is_some());
+                serde_json::json!({
+                    "name": i.name,
+                    "icon": icon_key,
+                    "iconSvg": icon_svg(i, &custom_icons),
+                    "exeIcon": exe_icon,
+                })
             })
-        })
-        .collect();
+            .collect::<Vec<_>>()
+    })
+    .await
+    .unwrap_or_default();
     Json(v).into_response()
 }
 
@@ -353,12 +358,16 @@ pub(crate) async fn power_schedule_set(
         return (StatusCode::BAD_REQUEST, "Minutos fuera de rango (1-1440).").into_response();
     }
     let seconds = form.minutes * 60;
-    match Command::new("shutdown")
-        .args(["/s", "/t", &seconds.to_string()])
-        .creation_flags(CREATE_NO_WINDOW)
-        .spawn()
-    {
-        Ok(_) => {
+    let seconds_str = seconds.to_string();
+    let result = tokio::task::spawn_blocking(move || {
+        Command::new("shutdown")
+            .args(["/s", "/t", &seconds_str])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+    })
+    .await;
+    match result {
+        Ok(Ok(out)) if out.status.success() => {
             let now = SystemTime::now();
             let at = now + Duration::from_secs(seconds);
             *a.shutdown_at.lock().unwrap() = Some(at);
@@ -368,6 +377,16 @@ pub(crate) async fn power_schedule_set(
             }))
             .into_response()
         }
+        Ok(Ok(out)) => {
+            let detail = String::from_utf8_lossy(&out.stderr).trim().to_string();
+            let text = if detail.is_empty() {
+                format!("shutdown.exe devolvió el código {}", out.status)
+            } else {
+                detail
+            };
+            (StatusCode::INTERNAL_SERVER_ERROR, text).into_response()
+        }
+        Ok(Err(e)) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
         Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
     }
 }
@@ -379,13 +398,28 @@ pub(crate) async fn power_schedule_cancel(
     if !ok(&a, &q) {
         return StatusCode::UNAUTHORIZED.into_response();
     }
-    *a.shutdown_at.lock().unwrap() = None;
-    match Command::new("shutdown")
-        .args(["/a"])
-        .creation_flags(CREATE_NO_WINDOW)
-        .spawn()
-    {
-        Ok(_) => StatusCode::OK.into_response(),
+    let result = tokio::task::spawn_blocking(move || {
+        Command::new("shutdown")
+            .args(["/a"])
+            .creation_flags(CREATE_NO_WINDOW)
+            .output()
+    })
+    .await;
+    match result {
+        Ok(Ok(out)) if out.status.success() => {
+            *a.shutdown_at.lock().unwrap() = None;
+            StatusCode::OK.into_response()
+        }
+        Ok(Ok(out)) => {
+            let detail = String::from_utf8_lossy(&out.stderr).trim().to_string();
+            let text = if detail.is_empty() {
+                format!("shutdown.exe devolvió el código {}", out.status)
+            } else {
+                detail
+            };
+            (StatusCode::INTERNAL_SERVER_ERROR, text).into_response()
+        }
+        Ok(Err(e)) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
         Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e.to_string()).into_response(),
     }
 }

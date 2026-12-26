@@ -39,12 +39,18 @@ pub(crate) async fn screen_info(
     if !ok(&a, &q) {
         return StatusCode::UNAUTHORIZED.into_response();
     }
-    match primary_monitor() {
-        Some(mon) => {
-            let (width, height) = (mon.width().unwrap_or(0), mon.height().unwrap_or(0));
-            if width == 0 || height == 0 {
-                return StatusCode::SERVICE_UNAVAILABLE.into_response();
-            }
+    // Monitor enumeration is blocking I/O: keep it off the async runtime.
+    let dims = tokio::task::spawn_blocking(|| {
+        primary_monitor().and_then(|mon| match (mon.width(), mon.height()) {
+            (Ok(w), Ok(h)) if w > 0 && h > 0 => Some((w, h)),
+            _ => None,
+        })
+    })
+    .await
+    .ok()
+    .flatten();
+    match dims {
+        Some((width, height)) => {
             let mut body = serde_json::json!({ "width": width, "height": height });
             if let Some(name) = pc_name() {
                 body["name"] = serde_json::Value::String(name);

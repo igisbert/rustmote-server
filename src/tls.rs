@@ -69,14 +69,15 @@ pub(crate) struct TlsStatus {
     pub ip_covered: bool,
 }
 
-/// First bindable port at or after `base` (the derived TLS port may be
-/// taken by something else; the actually-bound port is what we publish).
-pub(crate) fn find_tls_port(base: u16) -> Option<u16> {
+/// First bindable TLS port at or after `base`, returned **already bound**
+/// so the caller hands the live listener to the TLS server — no
+/// bind-drop-rebind window where another process could take the port.
+pub(crate) fn find_tls_listener(base: u16) -> Option<(u16, std::net::TcpListener)> {
     (0..=20).find_map(|i| {
         let candidate = base.checked_add(i)?;
         std::net::TcpListener::bind(("0.0.0.0", candidate))
-            .is_ok()
-            .then_some(candidate)
+            .ok()
+            .map(|listener| (candidate, listener))
     })
 }
 
