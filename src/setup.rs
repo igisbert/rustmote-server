@@ -30,29 +30,49 @@ use crate::state::{App, ControlCommand, token_is_set};
 // - else if Sec-Fetch-Site is present it must be same-origin;
 // - no Origin/Sec-Fetch-Site at all (our own --send client, curl) passes:
 //   a non-browser local caller is already trusted code on this machine.
-pub(crate) fn loopback_csrf_ok(addr: &SocketAddr, headers: &HeaderMap) -> bool {
+fn loopback_host<'a>(addr: &SocketAddr, headers: &'a HeaderMap) -> Option<&'a str> {
     if !addr.ip().is_loopback() {
-        return false;
+        return None;
     }
-    let Some(host) = headers.get(header::HOST).and_then(|v| v.to_str().ok()) else {
-        return false;
-    };
+    let host = headers.get(header::HOST).and_then(|v| v.to_str().ok())?;
     let host_name = if let Some(rest) = host.strip_prefix('[') {
         rest.split(']').next().unwrap_or("")
     } else {
         host.rsplit_once(':').map(|(name, _)| name).unwrap_or(host)
     };
-    if !matches!(
+    matches!(
         host_name.to_ascii_lowercase().as_str(),
         "127.0.0.1" | "localhost" | "::1"
-    ) {
+    )
+    .then_some(host)
+}
+
+pub(crate) fn loopback_csrf_ok(addr: &SocketAddr, headers: &HeaderMap) -> bool {
+    let Some(host) = loopback_host(addr, headers) else {
         return false;
-    }
+    };
     if let Some(origin) = headers.get(header::ORIGIN).and_then(|v| v.to_str().ok()) {
         return origin == format!("http://{host}") || origin == format!("https://{host}");
     }
     if let Some(site) = headers.get("sec-fetch-site").and_then(|v| v.to_str().ok()) {
         return site == "same-origin";
+    }
+    true
+}
+
+// Read-only variant for GET pages (e.g. /setup itself, whose HTML embeds
+// the token in the pairing QR): same loopback-Host requirement, but a
+// direct browser navigation carries Sec-Fetch-Site: none and no Origin,
+// which the POST helper would reject.
+pub(crate) fn loopback_read_ok(addr: &SocketAddr, headers: &HeaderMap) -> bool {
+    let Some(host) = loopback_host(addr, headers) else {
+        return false;
+    };
+    if let Some(origin) = headers.get(header::ORIGIN).and_then(|v| v.to_str().ok()) {
+        return origin == format!("http://{host}") || origin == format!("https://{host}");
+    }
+    if let Some(site) = headers.get("sec-fetch-site").and_then(|v| v.to_str().ok()) {
+        return matches!(site, "same-origin" | "none");
     }
     true
 }
@@ -1200,6 +1220,54 @@ mod tests {
         assert!(!loopback_csrf_ok(
             &remote,
             &headers(&[("host", "127.0.0.1:48173")])
+        ));
+    }
+
+    #[test]
+    fn read_guard_allows_direct_navigation_but_not_rebinding() {
+        let addr: SocketAddr = "127.0.0.1:1234".parse().unwrap();
+        let headers = |pairs: &[(&'static str, &'static str)]| {
+            let mut h = HeaderMap::new();
+            for (k, v) in pairs {
+                h.insert(
+                    axum::http::HeaderName::from_static(k),
+                    axum::http::HeaderValue::from_str(v).unwrap(),
+                );
+            }
+            h
+        };
+        // Address-bar navigation to /setup: no Origin, Sec-Fetch-Site: none
+        assert!(loopback_read_ok(
+            &addr,
+            &headers(&[
+                ("host", "127.0.0.1:48173"),
+                ("sec-fetch-site", "none"),
+            ])
+        ));
+        // Same-origin fetch (e.g. /setup/apps from the page itself)
+        assert!(loopback_read_ok(
+            &addr,
+            &headers(&[
+                ("host", "localhost:48173"),
+                ("origin", "http://localhost:48173"),
+                ("sec-fetch-site", "same-origin"),
+            ])
+        ));
+        // DNS rebinding: attacker domain as Host
+        assert!(!loopback_read_ok(
+            &addr,
+            &headers(&[
+                ("host", "evil.example:48173"),
+                ("sec-fetch-site", "none"),
+            ])
+        ));
+        // Cross-site fetch from a loopback URL typed by another origin
+        assert!(!loopback_read_ok(
+            &addr,
+            &headers(&[
+                ("host", "127.0.0.1:48173"),
+                ("origin", "https://evil.example"),
+            ])
         ));
     }
 

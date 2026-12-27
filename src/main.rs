@@ -312,24 +312,39 @@ async fn stop_server(handle: ServerHandle) {
 // CSRF guard for state-changing loopback endpoints (see setup.rs).
 // Browsers always send Origin/Sec-Fetch-Site on POSTs; our own --send
 // client sends neither and passes on its loopback Host alone.
+fn csrf_guarded(method: &axum::http::Method, path: &str) -> bool {
+    // The CA certificate is public by design and downloaded from the LAN
+    // by phones that are not loopback peers: never guard it.
+    if path == "/setup/https/ca.crt" {
+        return false;
+    }
+    (method == axum::http::Method::POST
+        && (path == "/setup" || path.starts_with("/setup/") || path.starts_with("/api/files/send/")))
+        || (method == axum::http::Method::GET
+            && (path == "/setup" || path.starts_with("/setup/")))
+}
+
 async fn csrf_guard(
     req: axum::extract::Request,
     next: axum::middleware::Next,
 ) -> axum::response::Response {
-    let path = req.uri().path();
-    let guarded = (req.method() == axum::http::Method::POST
-        && (path == "/setup" || path.starts_with("/setup/") || path.starts_with("/api/files/send/")))
-        || (req.method() == axum::http::Method::GET && path == "/setup/export");
-    if !guarded {
+    if !csrf_guarded(req.method(), req.uri().path()) {
         return next.run(req).await;
     }
+    let is_get = req.method() == axum::http::Method::GET;
     let addr = req
         .extensions()
         .get::<axum::extract::ConnectInfo<SocketAddr>>()
         .map(|c| c.0);
-    match addr {
-        Some(addr) if setup::loopback_csrf_ok(&addr, req.headers()) => next.run(req).await,
-        _ => axum::http::StatusCode::FORBIDDEN.into_response(),
+    let ok = match addr {
+        Some(addr) if is_get => setup::loopback_read_ok(&addr, req.headers()),
+        Some(addr) => setup::loopback_csrf_ok(&addr, req.headers()),
+        None => false,
+    };
+    if ok {
+        next.run(req).await
+    } else {
+        axum::http::StatusCode::FORBIDDEN.into_response()
     }
 }
 
@@ -426,4 +441,29 @@ fn build_router(app: Arc<App>, https: bool) -> Router {
             },
         ))
         .with_state(app)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn csrf_guarded_paths_cover_setup_but_not_ca_download() {
+        use axum::http::Method;
+        // Reads that expose the token / mutate state must be guarded
+        assert!(csrf_guarded(&Method::GET, "/setup"));
+        assert!(csrf_guarded(&Method::GET, "/setup/apps"));
+        assert!(csrf_guarded(&Method::GET, "/setup/export"));
+        assert!(csrf_guarded(&Method::POST, "/setup"));
+        assert!(csrf_guarded(&Method::POST, "/setup/item"));
+        assert!(csrf_guarded(&Method::POST, "/api/files/send/sessions"));
+        assert!(csrf_guarded(&Method::POST, "/api/files/send/sessions/abc/files"));
+        // The public CA certificate must stay reachable from the LAN
+        assert!(!csrf_guarded(&Method::GET, "/setup/https/ca.crt"));
+        // Everything else is untouched
+        assert!(!csrf_guarded(&Method::GET, "/"));
+        assert!(!csrf_guarded(&Method::GET, "/assets/js/index.js"));
+        assert!(!csrf_guarded(&Method::POST, "/api/files/receive"));
+        assert!(!csrf_guarded(&Method::GET, "/ws"));
+    }
 }

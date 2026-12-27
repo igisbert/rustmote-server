@@ -14,7 +14,7 @@ use axum::{
         Query, State,
         ws::{Message, WebSocketUpgrade},
     },
-    http::StatusCode,
+    http::{HeaderMap, StatusCode, header},
     response::IntoResponse,
 };
 use enigo::{Axis, Button, Coordinate, Direction, Key, Keyboard, Mouse};
@@ -72,13 +72,39 @@ pub(crate) enum Msg {
     },
 }
 
+// Browser WebSockets always carry Origin; a native client (Android
+// OkHttp) sends none and is allowed. When present, the Origin authority
+// must match the Host header exactly.
+fn ws_origin_ok(headers: &HeaderMap) -> bool {
+    let Some(origin) = headers.get(header::ORIGIN).and_then(|v| v.to_str().ok()) else {
+        return true;
+    };
+    let Some(host) = headers.get(header::HOST).and_then(|v| v.to_str().ok()) else {
+        return false;
+    };
+    let Some((scheme, authority)) = origin.split_once("://") else {
+        return false;
+    };
+    if !matches!(scheme, "http" | "https" | "ws" | "wss")
+        || authority.contains('/')
+        || authority.contains('@')
+    {
+        return false;
+    }
+    authority.eq_ignore_ascii_case(host)
+}
+
 pub(crate) async fn ws(
     w: WebSocketUpgrade,
     State(a): State<Arc<App>>,
     Query(q): Query<HashMap<String, String>>,
+    headers: HeaderMap,
 ) -> impl IntoResponse {
     if !ok(&a, &q) {
         return StatusCode::UNAUTHORIZED.into_response();
+    }
+    if !ws_origin_ok(&headers) {
+        return StatusCode::FORBIDDEN.into_response();
     }
     w.on_upgrade(move |mut s| async move {
         let mut rx = a.events.subscribe();
@@ -339,6 +365,42 @@ fn handle(m: Msg, a: &App) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ws_origin_ok_cases() {
+        let headers = |pairs: &[(&'static str, &'static str)]| {
+            let mut h = HeaderMap::new();
+            for (k, v) in pairs {
+                h.insert(
+                    axum::http::HeaderName::from_static(k),
+                    axum::http::HeaderValue::from_str(v).unwrap(),
+                );
+            }
+            h
+        };
+        // No Origin (Android OkHttp): allowed
+        assert!(ws_origin_ok(&headers(&[("host", "192.168.1.103:48173")])));
+        // Same-origin browser (http and https pages)
+        assert!(ws_origin_ok(&headers(&[
+            ("host", "192.168.1.103:48173"),
+            ("origin", "http://192.168.1.103:48173"),
+        ])));
+        assert!(ws_origin_ok(&headers(&[
+            ("host", "192.168.1.103:48174"),
+            ("origin", "https://192.168.1.103:48174"),
+        ])));
+        // Cross-site page trying to open the socket with the token
+        assert!(!ws_origin_ok(&headers(&[
+            ("host", "192.168.1.103:48174"),
+            ("origin", "https://evil.example"),
+        ])));
+        // Opaque origin and missing Host are rejected
+        assert!(!ws_origin_ok(&headers(&[
+            ("host", "127.0.0.1:48173"),
+            ("origin", "null"),
+        ])));
+        assert!(!ws_origin_ok(&headers(&[("origin", "http://127.0.0.1:48173")])));
+    }
 
     #[test]
     fn msg_deserializes_move_click_and_keys() {
