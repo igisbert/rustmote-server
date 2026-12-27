@@ -2,7 +2,7 @@
 // Debe llamarse desde spawn_blocking (apartamento COM MTA).
 
 use std::sync::Once;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tokio::sync::broadcast;
@@ -21,11 +21,19 @@ pub(crate) struct BluetoothState {
 static MTA: Once = Once::new();
 
 fn wait<T: windows::core::RuntimeType>(op: IAsyncOperation<T>) -> windows::core::Result<T> {
+    let deadline = Instant::now() + Duration::from_secs(10);
     loop {
         match op.Status() {
             Ok(s) if s.0 == 1 => return op.GetResults(), // Completed
             Ok(s) if s.0 >= 2 => return op.GetResults(), // Canceled/Error: propagar error
-            Ok(_) => std::thread::sleep(Duration::from_millis(5)),
+            Ok(_) => {
+                if Instant::now() >= deadline {
+                    return Err(windows::core::Error::from_hresult(
+                        windows::core::HRESULT(0x8007_0005u32 as i32),
+                    ));
+                }
+                std::thread::sleep(Duration::from_millis(5))
+            }
             Err(e) => return Err(e),
         }
     }

@@ -16,6 +16,21 @@ let longTimer = null, dragArmed = false, dragging = false;
 let pinchDist = 0, pinchStart = 0, pinching = false, pinchAcc = 0;
 let precise = false;
 
+// One-finger moves are coalesced to ~1 message per animation frame
+// instead of one per touch event (60-240/s).
+let pendingDx = 0, pendingDy = 0, moveRaf = 0;
+function flushPendingMove() {
+  if (moveRaf) { cancelAnimationFrame(moveRaf); moveRaf = 0; }
+  const dx = pendingDx, dy = pendingDy;
+  pendingDx = 0; pendingDy = 0;
+  if (dx || dy) send({ t: "move", dx, dy });
+}
+function queueMove(dx, dy) {
+  pendingDx += dx;
+  pendingDy += dy;
+  if (!moveRaf) moveRaf = requestAnimationFrame(flushPendingMove);
+}
+
 function disarm() {
   clearTimeout(longTimer);
   dragArmed = false;
@@ -112,16 +127,16 @@ pad.ontouchmove = e => {
     return;
   }
   if (maxFingers === 1) {
-    send({
-      t: "move",
-      dx: Math.round((t.clientX - last.clientX) * sens),
-      dy: Math.round((t.clientY - last.clientY) * sens),
-    });
+    queueMove(
+      Math.round((t.clientX - last.clientX) * sens),
+      Math.round((t.clientY - last.clientY) * sens),
+    );
   }
   last = t;
 };
 
 pad.ontouchend = e => {
+  flushPendingMove();
   if (e.touches.length > 0) {
     last = e.touches[0];
     return;
@@ -143,6 +158,21 @@ pad.ontouchend = e => {
   pinching = false;
   pinchAcc = 0;
   maxFingers = 0;
+  pad.classList.remove("holding");
+};
+
+// If the OS interrupts the gesture (notification, nav swipe), never
+// leave the PC's left button stuck down.
+pad.ontouchcancel = () => {
+  flushPendingMove();
+  clearTimeout(longTimer);
+  if (dragging) send({ t: "drag", down: false });
+  dragArmed = false;
+  dragging = false;
+  pinching = false;
+  pinchAcc = 0;
+  maxFingers = 0;
+  last = null;
   pad.classList.remove("holding");
 };
 

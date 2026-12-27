@@ -81,10 +81,25 @@ export function reconnectNow() {
   connect();
 }
 
+function scheduleRetry() {
+  stopPing();
+  setStatus("off", "Sin conexión, reintentando");
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(connect, retryDelay);
+  // LAN reconnects are instant when the server is back; a long backoff
+  // only makes the spinner sit there for up to half a minute.
+  retryDelay = Math.min(5000, retryDelay * 2);
+}
+
 function connect() {
   clearTimeout(retryTimer);
   setStatus("connecting", "Conectando…");
-  ws = new WebSocket(`${proto}://${location.host}/ws?t=${token}`);
+  try {
+    ws = new WebSocket(`${proto}://${location.host}/ws?t=${token}`);
+  } catch {
+    scheduleRetry();
+    return;
+  }
   ws.onopen = () => {
     retryDelay = 1000;
     setStatus("on", "Conectado");
@@ -107,14 +122,7 @@ function connect() {
   ws.onerror = () => {
     try { ws.close(); } catch {}
   };
-  ws.onclose = () => {
-    stopPing();
-    setStatus("off", "Sin conexión, reintentando");
-    retryTimer = setTimeout(connect, retryDelay);
-    // LAN reconnects are instant when the server is back; a long backoff
-    // only makes the spinner sit there for up to half a minute.
-    retryDelay = Math.min(5000, retryDelay * 2);
-  };
+  ws.onclose = () => scheduleRetry();
 }
 connect();
 
@@ -145,7 +153,7 @@ statusEl.addEventListener("click", () => {
 });
 
 export const send = o => {
-  if (ws.readyState === 1) {
+  if (ws?.readyState === 1) {
     ws.send(JSON.stringify(o));
     return true;
   }

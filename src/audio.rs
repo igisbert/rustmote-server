@@ -102,7 +102,7 @@ pub(crate) fn watch_volume(events: broadcast::Sender<&'static str>, enabled: Arc
         let mut last: Option<(i32, bool)> = None;
         loop {
             std::thread::sleep(Duration::from_secs(2));
-            if !enabled.load(Ordering::Relaxed) {
+            if !enabled.load(Ordering::Relaxed) || events.receiver_count() == 0 {
                 last = None;
                 continue;
             }

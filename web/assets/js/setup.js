@@ -226,10 +226,17 @@
     activateTab(b.dataset.tab);
     history.replaceState(null, "", "#" + b.dataset.tab);
   }));
-  const initialTab = ["accesos", "buscadores", "sincronia", "archivos", "https"].includes(location.hash.slice(1))
-    ? location.hash.slice(1)
-    : "accesos";
+  const hash = location.hash.slice(1);
+  const params = new URLSearchParams(location.search);
+  const initialTab = params.has("editsearch") || hash === "buscador-form"
+    ? "buscadores"
+    : params.has("edit") || hash === "acceso-form"
+      ? "accesos"
+      : ["accesos", "buscadores", "sincronia", "archivos", "https"].includes(hash) ? hash : "accesos";
   activateTab(initialTab);
+  if (hash === "buscador-form" || hash === "acceso-form") {
+    requestAnimationFrame(() => document.getElementById(hash)?.scrollIntoView({ block: "start" }));
+  }
 
   // Mostrar/ocultar el token que se está escribiendo.
   const showToken = document.getElementById("show-token");

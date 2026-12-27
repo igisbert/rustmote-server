@@ -36,8 +36,7 @@ pub(crate) struct App {
     pub(crate) volume_sync: Arc<AtomicBool>,
     // HTTPS listener on (applied by restarting listeners via ControlCommand).
     pub(crate) tls_enabled: Arc<AtomicBool>,
-    pub(crate) tls_port: u16,
-    // Port actually bound by the TLS listener (may differ from tls_port if
+    // Port actually bound by the TLS listener (may differ from the derived port if
     // the derived port was taken and the next free one was used).
     pub(crate) tls_bound_port: AtomicU16,
     pub(crate) control: tokio::sync::mpsc::UnboundedSender<ControlCommand>,

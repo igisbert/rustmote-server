@@ -504,7 +504,7 @@ pub(crate) fn resolve_bare(name: &str) -> Option<String> {
 
 // ── Icono del ejecutable (para la parrilla del móvil) ──
 
-static ICON_CACHE: OnceLock<Mutex<HashMap<String, Arc<Vec<u8>>>>> = OnceLock::new();
+static ICON_CACHE: OnceLock<Mutex<HashMap<String, Option<Arc<Vec<u8>>>>>> = OnceLock::new();
 
 fn clean_cmd(cmd: &str) -> String {
     let c = cmd.trim();
@@ -532,13 +532,15 @@ pub(crate) fn exe_icon_png(cmd: &str) -> Option<Arc<Vec<u8>>> {
     let key = cleaned.to_ascii_lowercase();
     let cache = ICON_CACHE.get_or_init(|| Mutex::new(HashMap::new()));
     if let Some(hit) = cache.lock().unwrap().get(&key) {
-        return Some(hit.clone());
+        return hit.clone();
     }
-    let target = icon_target(&cleaned)?;
-    let png = extract_icon_png(&target)?;
-    let arc = Arc::new(png);
-    cache.lock().unwrap().insert(key, arc.clone());
-    Some(arc)
+    // Cache misses too: commands without an icon would otherwise re-scan
+    // the registry/PATH/folders on every /api/items call.
+    let result = icon_target(&cleaned)
+        .and_then(|target| extract_icon_png(&target))
+        .map(Arc::new);
+    cache.lock().unwrap().insert(key, result.clone());
+    result
 }
 
 fn extract_icon_png(target: &str) -> Option<Vec<u8>> {

@@ -108,7 +108,6 @@ async fn main() {
         shutdown_at: Mutex::new(None),
         volume_sync: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(cfg.volume_sync)),
         tls_enabled: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(cfg.tls_enabled)),
-        tls_port,
         tls_bound_port: std::sync::atomic::AtomicU16::new(tls_port),
         control: control_tx,
         http: reqwest::Client::builder()

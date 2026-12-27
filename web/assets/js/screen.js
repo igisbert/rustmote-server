@@ -112,12 +112,24 @@ function hideScrError() {
   scrRetryTimer = null;
 }
 scrImg.onerror = () => showScrError();
-scrImg.onload = () => hideScrError();
 document.getElementById("scr-retry").onclick = () => syncScreenStream(true);
 
+// Cached dimensions: touchmove must not read layout every event.
+let scrViewW = 0, scrViewH = 0, scrViewLeft = 0, scrViewTop = 0, scrNatW = 16, scrNatH = 9;
+function refreshScrDims() {
+  const r = scrView.getBoundingClientRect();
+  scrViewW = scrView.clientWidth;
+  scrViewH = scrView.clientHeight;
+  scrViewLeft = r.left;
+  scrViewTop = r.top;
+  scrNatW = scrImg.naturalWidth || 16;
+  scrNatH = scrImg.naturalHeight || 9;
+}
+
 function baseFit() {
-  const vw = scrView.clientWidth, vh = scrView.clientHeight;
-  const nw = scrImg.naturalWidth || 16, nh = scrImg.naturalHeight || 9;
+  if (!scrViewW || !scrViewH) refreshScrDims();
+  const vw = scrViewW, vh = scrViewH;
+  const nw = scrNatW, nh = scrNatH;
   const fit = Math.min(vw / nw, vh / nh);
   return { vw, vh, bw: nw * fit, bh: nh * fit };
 }
@@ -155,8 +167,15 @@ function zoomAround(newScale, cx, cy) {
   applyScrTransform();
 }
 
-scrImg.onload = () => { if (scrScale === 1) fitScreen(); };
-window.addEventListener("resize", () => { if (scrScale === 1) fitScreen(); else applyScrTransform(); });
+scrImg.addEventListener("load", () => {
+  hideScrError();
+  refreshScrDims();
+  if (scrScale === 1) fitScreen();
+});
+window.addEventListener("resize", () => {
+  refreshScrDims();
+  if (scrScale === 1) fitScreen(); else applyScrTransform();
+});
 
 scrRClick.onclick = () => {
   scrNextRight = !scrNextRight;
@@ -167,6 +186,7 @@ let scrMode = null, scrLastX = 0, scrLastY = 0, scrStartX = 0, scrStartY = 0, sc
 const touchDist = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
 
 scrView.ontouchstart = e => {
+  refreshScrDims();
   if (e.touches.length === 1) {
     const t = e.touches[0];
     scrMode = "pan";
@@ -194,9 +214,8 @@ scrView.ontouchmove = e => {
   } else if (scrMode === "pinch" && e.touches.length === 2) {
     const d = touchDist(e.touches[0], e.touches[1]);
     if (scrPinchDist > 0) {
-      const rect = scrView.getBoundingClientRect();
-      const mx = (e.touches[0].clientX + e.touches[1].clientX) / 2 - rect.left;
-      const my = (e.touches[0].clientY + e.touches[1].clientY) / 2 - rect.top;
+      const mx = (e.touches[0].clientX + e.touches[1].clientX) / 2 - scrViewLeft;
+      const my = (e.touches[0].clientY + e.touches[1].clientY) / 2 - scrViewTop;
       zoomAround(scrScale * (d / scrPinchDist), mx, my);
     }
     scrPinchDist = d;
@@ -227,5 +246,11 @@ scrView.ontouchend = e => {
     }
   }
   if (e.touches.length === 0) scrMode = null;
+};
+
+scrView.ontouchcancel = () => {
+  scrMode = null;
+  scrMoved = false;
+  scrPinchDist = 0;
 };
 

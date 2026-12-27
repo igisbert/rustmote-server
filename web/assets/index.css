@@ -31,7 +31,7 @@
     align-items: center;
     gap: 8px;
     min-height: 64px;
-    padding: 8px 16px 6px;
+    padding: calc(8px + env(safe-area-inset-top, 0px)) 16px 6px;
 
     /* Fixed-size status icon, always centred: state changes never shift layout */
     #status {
