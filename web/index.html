@@ -130,7 +130,7 @@
     <!-- Pantalla: stream en directo con zoom, arrastre y tap = clic -->
     <section class="screen" id="screen-pantalla" aria-label="Pantalla">
       <div class="scr-bar">
-        <button type="button" id="scr-rclick">Clic dcho.</button>
+        <button type="button" id="scr-rclick">Clic derecho</button>
         <div class="seg scr-res-group" id="scr-res-group" role="group" aria-label="Resolución"></div>
       </div>
       <div id="scr-view">
@@ -143,7 +143,7 @@
     </section>
 
     <!-- Accesos: buscador rápido + iconos definidos en el PC -->
-    <section class="screen" id="screen-accesos" aria-label="Accesos">
+    <section class="screen" id="screen-accesos" aria-label="Atajos">
       <h2>Buscar</h2>
       <input id="search-q" type="search" placeholder="Escribe y elige dónde buscar…" autocomplete="off">
       <div id="search-btns"></div>
@@ -216,6 +216,7 @@
           </div>
           <input type="text" id="sched-min" value="15" inputmode="decimal" autocomplete="off" aria-label="Cantidad">
         </div>
+        <p class="hint sched-warn" id="sched-warn" hidden></p>
         <button class="power-btn" id="sched-btn">Apagar en <span id="sched-min-label">15 min</span></button>
       </div>
       <div id="sched-count" class="sched-count" hidden>
@@ -247,18 +248,18 @@
     <h3>General</h3>
     <div class="setting-row"><label for="set-lefty">Modo zurdo</label><button type="button" class="switch" id="set-lefty" role="switch" aria-checked="false" aria-label="Modo zurdo"></button></div>
     <div class="setting-row"><label for="set-dockinvert">Invertir dock</label><button type="button" class="switch" id="set-dockinvert" role="switch" aria-checked="false" aria-label="Invertir el orden del dock"></button></div>
-    <div class="setting-row"><label for="set-vibrate">Vibración</label><button type="button" class="switch" id="set-vibrate" role="switch" aria-checked="false" aria-label="Vibración al pulsar botones"></button></div>
+    <div class="setting-row"><div class="setting-label"><label for="set-vibrate">Vibración</label><small class="setting-note" id="note-vibrate" hidden></small></div><button type="button" class="switch" id="set-vibrate" role="switch" aria-checked="false" aria-label="Vibración al pulsar botones"></button></div>
     <div class="setting-row"><label for="set-sound">Sonido</label><button type="button" class="switch" id="set-sound" role="switch" aria-checked="false" aria-label="Sonido al pulsar botones"></button></div>
-    <div class="setting-row"><label for="set-wakelock">Pantalla despierta</label><button type="button" class="switch" id="set-wakelock" role="switch" aria-checked="false" aria-label="Mantener la pantalla despierta"></button></div>
+    <div class="setting-row"><div class="setting-label"><label for="set-wakelock">Pantalla despierta</label><small class="setting-note" id="note-wakelock" hidden></small></div><button type="button" class="switch" id="set-wakelock" role="switch" aria-checked="false" aria-label="Mantener la pantalla despierta"></button></div>
     <div class="setting-row"><label for="set-filebtn">Botón de enviar ficheros</label><button type="button" class="switch" id="set-filebtn" role="switch" aria-checked="true" aria-label="Mostrar el botón de enviar ficheros"></button></div>
-    <div class="setting-row"><label for="set-autoreceive">Recibir archivos automáticamente</label><button type="button" class="switch" id="set-autoreceive" role="switch" aria-checked="false" aria-label="Recibir archivos automáticamente sin preguntar"></button></div>
+    <div class="setting-row"><div class="setting-label"><label for="set-autoreceive">Recibir archivos automáticamente</label><small class="setting-note" id="note-autoreceive" hidden></small></div><button type="button" class="switch" id="set-autoreceive" role="switch" aria-checked="false" aria-label="Recibir archivos automáticamente sin preguntar"></button></div>
     <div class="setting-row" id="install-row" hidden><span>Instalar aplicación</span><button type="button" id="install-btn">Instalar</button></div>
 
     <h3>Ratón</h3>
     <div class="setting-row"><label for="set-sens">Sensibilidad</label><span class="sens-controls"><input type="range" id="set-sens" min="1" max="3" step="0.1" value="1.8"><output id="sens-value" for="set-sens">1.8×</output></span></div>
     <div class="setting-row"><label for="set-scrollstrip">Barrita de scroll</label><button type="button" class="switch" id="set-scrollstrip" role="switch" aria-checked="true" aria-label="Mostrar la barrita de scroll"></button></div>
 
-    <h3>Audio</h3>
+    <h3>Ocultar salidas de audio</h3>
     <div id="audio-hide-list"><p class="hint">Cargando…</p></div>
     </div>
   </section>

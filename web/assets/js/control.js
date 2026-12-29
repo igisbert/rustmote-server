@@ -1,4 +1,4 @@
-import { send, token } from "./connection.js";
+import { send, token, apiFetch } from "./connection.js";
 
 // ── Teclas ──
 document.querySelectorAll("[data-k]").forEach(b =>
@@ -25,8 +25,7 @@ document.querySelectorAll('#screen-teclado .arrows button, #screen-teclado butto
 const txt = document.getElementById("txt");
 function sendText() {
   if (!txt.value) return;
-  send({ t: "text", s: txt.value });
-  txt.value = "";
+  if (send({ t: "text", s: txt.value })) txt.value = "";
 }
 document.getElementById("send").onclick = sendText;
 // En el textarea Enter inserta salto de línea: manda el botón Enviar.
@@ -86,7 +85,7 @@ const schedSetup = document.getElementById("sched-setup");
 const schedCount = document.getElementById("sched-count");
 const schedRemaining = document.getElementById("sched-remaining");
 const schedMin = document.getElementById("sched-min");
-const schedMinLabel = document.getElementById("sched-min-label");
+const schedWarn = document.getElementById("sched-warn");
 const schedBtn = document.getElementById("sched-btn");
 const schedCancel = document.getElementById("sched-cancel");
 const SCHED_KEY = "mando_shutdown_at";
@@ -125,7 +124,7 @@ function storeSched() {
 
 export async function loadSchedule() {
   try {
-    const r = await fetch(`/api/power/schedule?${schedAuth()}`);
+    const r = await apiFetch(`/api/power/schedule?${schedAuth()}`);
     if (!r.ok) throw new Error(r.status);
     const j = await r.json();
     schedOffset = j.server_now - Date.now() / 1000;
@@ -154,18 +153,26 @@ let schedUnit = "min";
 const unitMinBtn = document.getElementById("unit-min");
 const unitHoursBtn = document.getElementById("unit-hours");
 
+const SCHED_MAX = 1440;
+
 function schedTotalMins() {
   const v = parseFloat(String(schedMin.value).replace(",", "."));
   if (!Number.isFinite(v) || v <= 0) return null;
-  return Math.round(schedUnit === "hours" ? v * 60 : v);
+  const mins = Math.round(schedUnit === "hours" ? v * 60 : v);
+  return mins >= 1 ? mins : null;
+}
+function schedError(t) {
+  if (t === null) return "Introduce al menos 1 minuto.";
+  if (t > SCHED_MAX) return "El máximo es de 24 horas.";
+  return "";
 }
 function fmtHours(h) {
   return h.toFixed(2).replace(/\.?0+$/, "").replace(".", ",");
 }
 function schedLabel() {
   const t = schedTotalMins();
-  if (t === null) return schedUnit === "hours" ? "1 hora" : "15 min";
-  const mins = Math.min(1440, Math.max(1, t));
+  if (t === null) return "";
+  const mins = Math.min(SCHED_MAX, t);
   if (schedUnit !== "hours") return `${mins} min`;
   const h = Math.floor(mins / 60), m = mins % 60;
   if (m === 0) return h === 1 ? "1 hora" : `${h} horas`;
@@ -174,8 +181,17 @@ function schedLabel() {
   const tilde = Math.abs(raw - mins) > 0.001 ? "~" : "";
   return `${tilde}${h} ${h === 1 ? "hora" : "horas"} y ${m} ${m === 1 ? "minuto" : "minutos"}`;
 }
+function setSchedLabelText() {
+  const el = document.getElementById("sched-min-label");
+  if (el) el.textContent = schedError(schedTotalMins()) ? "—" : schedLabel();
+}
 function refreshSchedLabel() {
-  schedMinLabel.textContent = schedLabel();
+  const err = schedError(schedTotalMins());
+  schedWarn.textContent = err;
+  schedWarn.hidden = !err;
+  schedBtn.disabled = !!err;
+  if (schedBtn.dataset.armed) disarmSched();
+  setSchedLabelText();
 }
 function setSchedUnit(u) {
   if (u === schedUnit) return;
@@ -184,20 +200,22 @@ function setSchedUnit(u) {
   unitMinBtn.setAttribute("aria-pressed", String(u === "min"));
   unitHoursBtn.setAttribute("aria-pressed", String(u === "hours"));
   if (total !== null) {
-    schedMin.value = u === "hours" ? fmtHours(total / 60) : String(Math.min(1440, Math.max(1, total)));
+    schedMin.value = u === "hours" ? fmtHours(total / 60) : String(Math.min(SCHED_MAX, Math.max(1, total)));
   }
   refreshSchedLabel();
 }
 unitMinBtn.onclick = () => setSchedUnit("min");
 unitHoursBtn.onclick = () => setSchedUnit("hours");
 
+let schedErrTimer;
 async function doSchedule() {
-  const mins = Math.min(1440, Math.max(1, schedTotalMins() ?? 15));
+  const total = schedTotalMins();
+  if (total === null || total > SCHED_MAX) return;
   try {
-    const r = await fetch(`/api/power/schedule?${schedAuth()}`, {
+    const r = await apiFetch(`/api/power/schedule?${schedAuth()}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ minutes: mins }),
+      body: JSON.stringify({ minutes: total }),
     });
     if (!r.ok) throw new Error(r.status);
     const j = await r.json();
@@ -207,7 +225,11 @@ async function doSchedule() {
     showSched();
   } catch {
     schedBtn.textContent = "Error al programar";
-    setTimeout(() => { schedBtn.innerHTML = schedOriginal; }, 2500);
+    clearTimeout(schedErrTimer);
+    schedErrTimer = setTimeout(() => {
+      schedBtn.innerHTML = schedOriginal;
+      setSchedLabelText();
+    }, 2500);
   }
 }
 schedMin.oninput = refreshSchedLabel;
@@ -218,8 +240,10 @@ function disarmSched() {
   schedBtn.classList.remove("armed");
   schedBtn.innerHTML = schedOriginal;
   delete schedBtn.dataset.armed;
+  setSchedLabelText();
 }
 schedBtn.onclick = () => {
+  clearTimeout(schedErrTimer);
   if (schedBtn.dataset.armed) {
     disarmSched();
     doSchedule();
@@ -232,7 +256,7 @@ schedBtn.onclick = () => {
 };
 schedCancel.onclick = async () => {
   try {
-    const r = await fetch(`/api/power/cancel?${schedAuth()}`, { method: "POST" });
+    const r = await apiFetch(`/api/power/cancel?${schedAuth()}`, { method: "POST" });
     if (!r.ok) throw new Error(r.status);
     clearSched();
   } catch {

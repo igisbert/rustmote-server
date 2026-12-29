@@ -1,4 +1,4 @@
-import { token, send } from "./connection.js";
+import { token, send, apiFetch } from "./connection.js";
 
 // ── Resolución: opciones relativas al monitor real (sin popup nativo) ──
 const resGroup = document.getElementById("scr-res-group");
@@ -48,7 +48,7 @@ function fallbackResOptions() {
 
 async function loadResOptions() {
   try {
-    const r = await fetch(`/api/screen-info?t=${encodeURIComponent(token || "")}`);
+    const r = await apiFetch(`/api/screen-info?t=${encodeURIComponent(token || "")}`);
     if (!r.ok) throw new Error(r.status);
     const { width: W, height: H } = await r.json();
     if (!W || !H) throw new Error("bad screen-info");
@@ -79,9 +79,12 @@ export function syncScreenStream(forceRestart = false) {
       img.src = `/api/screen?t=${encodeURIComponent(token || "")}&w=${encodeURIComponent(scrResValue)}&_=${Date.now()}`;
       hideScrError();
     }
-  } else if (img.getAttribute("src")) {
-    img.removeAttribute("src");
-    hideScrError();
+  } else {
+    if (!onScreen) disarmRClick();
+    if (img.getAttribute("src")) {
+      img.removeAttribute("src");
+      hideScrError();
+    }
   }
 }
 
@@ -92,6 +95,11 @@ const scrView = document.getElementById("scr-view");
 const scrImg = document.getElementById("scr-img");
 const scrRClick = document.getElementById("scr-rclick");
 let scrScale = 1, scrX = 0, scrY = 0, scrNextRight = false;
+
+function disarmRClick() {
+  scrNextRight = false;
+  scrRClick.classList.remove("armed");
+}
 
 // ── Sin señal: overlay con reintento automático mientras la pestaña está activa ──
 const scrError = document.getElementById("scr-error");
@@ -186,6 +194,8 @@ let scrMode = null, scrLastX = 0, scrLastY = 0, scrStartX = 0, scrStartY = 0, sc
 const touchDist = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
 
 scrView.ontouchstart = e => {
+  if (e.target.closest("#scr-retry")) return;
+  e.preventDefault();
   refreshScrDims();
   if (e.touches.length === 1) {
     const t = e.touches[0];

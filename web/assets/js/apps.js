@@ -1,4 +1,4 @@
-import { token, send, onSync } from "./connection.js";
+import { token, send, onSync, apiFetch } from "./connection.js";
 
 // ── Iconos ──
 // Server-supplied SVGs are rendered as <img> data URIs, never innerHTML:
@@ -20,12 +20,12 @@ function hintEl(texto) {
 
 function loadItems() {
   const grid = document.getElementById("grid");
-  fetch(`/api/items?t=${encodeURIComponent(token || "")}`)
+  apiFetch(`/api/items?t=${encodeURIComponent(token || "")}`)
     .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(items => {
       grid.innerHTML = "";
       if (items.length === 0) {
-        grid.append(hintEl("Sin atajos todavía, añádelos en /setup desde el PC"));
+        grid.append(hintEl("Sin atajos todavía. Añádelos desde el servidor en el PC."));
         return;
       }
       items.forEach((it, i) => {
@@ -98,15 +98,18 @@ async function runSearch(i) {
 
   if (!target.resultsInMobile) {
     clearSearchResults();
+    if (!send({ t: "search_open", i, q })) {
+      setSearchStatus("Sin conexión con el PC.");
+      return;
+    }
     setSearchStatus(`Abriendo búsqueda en ${target.name}…`);
-    send({ t: "search_open", i, q });
     return;
   }
 
   clearSearchResults();
   setSearchStatus(`Buscando en ${target.name}…`);
   try {
-    const r = await fetch(`/api/search?i=${i}&q=${encodeURIComponent(q)}&t=${encodeURIComponent(token || "")}`);
+    const r = await apiFetch(`/api/search?i=${i}&q=${encodeURIComponent(q)}&t=${encodeURIComponent(token || "")}`);
     if (!r.ok) throw new Error("Error al buscar");
     const data = await r.json();
     if (data.mode === "results" && Array.isArray(data.results) && data.results.length > 0) {
@@ -134,14 +137,20 @@ async function runSearch(i) {
         meta.append(title, sub);
         card.append(meta);
         card.onclick = () => {
-          send({ t: "open_url", url: item.url });
+          if (!send({ t: "open_url", url: item.url })) {
+            setSearchStatus("Sin conexión con el PC.");
+            return;
+          }
           setSearchStatus(`Abriendo en el PC: ${item.title}`);
         };
         searchResults.append(card);
       });
     } else if (data.fallbackUrl) {
+      if (!send({ t: "open_url", url: data.fallbackUrl })) {
+        setSearchStatus("Sin conexión con el PC.");
+        return;
+      }
       setSearchStatus("No se pudieron cargar resultados aquí; abriendo en el PC…");
-      send({ t: "open_url", url: data.fallbackUrl });
     } else {
       setSearchStatus("No se encontraron vídeos.");
     }
@@ -151,13 +160,13 @@ async function runSearch(i) {
 }
 
 function loadSearches() {
-  fetch(`/api/searches?t=${encodeURIComponent(token || "")}`)
+  apiFetch(`/api/searches?t=${encodeURIComponent(token || "")}`)
     .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(list => {
       searchTargets = list;
       searchBtns.innerHTML = "";
       if (list.length === 0) {
-        searchBtns.append(hintEl("Sin buscadores todavía, añádelos en /setup desde el PC"));
+        searchBtns.append(hintEl("Sin buscadores todavía. Añádelos desde el servidor en el PC."));
         return;
       }
       const makeBtn = (s, i) => {

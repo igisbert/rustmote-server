@@ -1,4 +1,4 @@
-import { token, onSync, onBluetooth, onVolume } from "./connection.js";
+import { token, onSync, onBluetooth, onVolume, apiFetch } from "./connection.js";
 
 // ── Media: volumen real y salida de audio (servidor: /api/audio*) ──
 const devicesEl = document.getElementById("audio-devices");
@@ -19,7 +19,7 @@ export function setHiddenAudioIds(set) {
 
 export async function loadAudio() {
   try {
-    const r = await fetch(`/api/audio?${auth()}`);
+    const r = await apiFetch(`/api/audio?${auth()}`);
     if (!r.ok) throw new Error(r.status);
     const state = await r.json();
     slider.value = String(Math.round(state.volume * 100));
@@ -42,7 +42,7 @@ export async function loadAudio() {
         b.append(tick);
       }
       b.onclick = async () => {
-        await fetch(`/api/audio/default?${auth()}`, {
+        await apiFetch(`/api/audio/default?${auth()}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ id: d.id }),
@@ -60,7 +60,7 @@ export async function loadAudio() {
 }
 
 slider.addEventListener("change", async () => {
-  await fetch(`/api/audio/volume?${auth()}`, {
+  await apiFetch(`/api/audio/volume?${auth()}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ level: slider.value / 100 }),
@@ -79,7 +79,7 @@ const btSwitch = document.getElementById("set-bluetooth");
 
 export async function loadBluetooth() {
   try {
-    const r = await fetch(`/api/bluetooth?${auth()}`);
+    const r = await apiFetch(`/api/bluetooth?${auth()}`);
     if (!r.ok) throw new Error(r.status);
     const s = await r.json();
     btSwitch.disabled = !s.supported;
@@ -92,7 +92,7 @@ btSwitch.onclick = async () => {
   const on = btSwitch.getAttribute("aria-checked") !== "true";
   btSwitch.disabled = true;
   try {
-    const r = await fetch(`/api/bluetooth?${auth()}`, {
+    const r = await apiFetch(`/api/bluetooth?${auth()}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ on }),

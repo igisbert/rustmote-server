@@ -47,13 +47,12 @@ self.addEventListener("fetch", event => {
 
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
-    const cached = await cache.match(request, { ignoreSearch: true });
-    const network = fetch(request)
-      .then(res => {
-        if (res.ok) cache.put(request, res.clone());
-        return res;
-      })
-      .catch(() => cached);
-    return cached || network;
+    try {
+      const res = await fetch(request);
+      if (res.ok) cache.put(request, res.clone());
+      return res;
+    } catch {
+      return (await cache.match(request, { ignoreSearch: true })) || Response.error();
+    }
   })());
 });

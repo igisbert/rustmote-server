@@ -38,6 +38,7 @@ function disarm() {
 }
 
 pad.ontouchstart = e => {
+  e.preventDefault();
   const n = e.touches.length;
   maxFingers = Math.max(maxFingers, n);
   if (n === 1) {

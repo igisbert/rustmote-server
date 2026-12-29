@@ -160,3 +160,13 @@ export const send = o => {
   flashStatus();
   return false;
 };
+
+// Any authenticated API call returning 401 means the stored token is no
+// longer valid: let index.js show the re-pairing screen.
+export async function apiFetch(input, init) {
+  const r = await fetch(input, init);
+  if (r.status === 401) {
+    window.dispatchEvent(new CustomEvent("rustmote-unauthorized"));
+  }
+  return r;
+}

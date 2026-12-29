@@ -1,4 +1,4 @@
-import { token } from "./connection.js";
+import { token, apiFetch } from "./connection.js";
 import { hiddenAudioIds, setHiddenAudioIds, loadAudio } from "./media.js";
 
 // ── Ajustes: hoja inferior y preferencias (localStorage, claves mando_*) ──
@@ -32,26 +32,30 @@ const sheet = $("sheet"), backdrop = $("sheet-backdrop");
 const menuBtn = $("menu-btn"), closeBtn = $("sheet-close");
 const SHEET_MS = 280;
 let closeTimer;
+let sheetOpen = false;
 
 function openSheet() {
+  if (sheetOpen) return;
+  sheetOpen = true;
   clearTimeout(closeTimer);
   sheet.hidden = false;
   backdrop.hidden = false;
-  void sheet.offsetWidth; // commit the unhidden state before transitioning
-  requestAnimationFrame(() => {
-    sheet.classList.add("open");
-    backdrop.classList.add("open");
-  });
+  sheet.classList.remove("open");
+  backdrop.classList.remove("open");
+  void sheet.offsetWidth; // commit the closed state before transitioning
+  sheet.classList.add("open");
+  backdrop.classList.add("open");
   menuBtn.setAttribute("aria-expanded", "true");
   loadAudioVisibility();
-  closeBtn.focus({ preventScroll: true });
 }
 function closeSheet() {
+  if (!sheetOpen) return;
+  sheetOpen = false;
+  clearTimeout(closeTimer);
   sheet.classList.remove("open");
   backdrop.classList.remove("open");
   menuBtn.setAttribute("aria-expanded", "false");
   closeTimer = setTimeout(() => { sheet.hidden = true; backdrop.hidden = true; }, SHEET_MS);
-  menuBtn.focus({ preventScroll: true });
 }
 menuBtn.onclick = openSheet;
 closeBtn.onclick = closeSheet;
@@ -63,34 +67,62 @@ document.addEventListener("keydown", e => {
 // ── Cerrar deslizando hacia abajo desde la cabecera (tirador/título) ──
 const dragZones = [sheet.querySelector(".sheet-handle"), sheet.querySelector(".sheet-head")];
 let dragStartY = null, dragDy = 0;
-function dragBegin(e) {
-  if (e.target.closest("#sheet-close")) return;
-  dragStartY = e.clientY;
+const canStartDrag = target => sheetOpen && !target.closest("#sheet-close");
+function dragBegin(y) {
+  dragStartY = y;
   dragDy = 0;
   sheet.style.transition = "none";
-  sheet.setPointerCapture?.(e.pointerId);
 }
-dragZones.forEach(el => el?.addEventListener("pointerdown", dragBegin));
-document.addEventListener("pointermove", e => {
+function dragMove(y) {
   if (dragStartY === null) return;
-  dragDy = Math.max(0, e.clientY - dragStartY);
+  dragDy = Math.max(0, y - dragStartY);
   sheet.style.transform = `translateY(${dragDy}px)`;
-});
+}
 function dragEnd() {
   if (dragStartY === null) return;
   const shouldClose = dragDy > 90;
   dragStartY = null;
   dragDy = 0;
-  if (shouldClose) {
-    closeSheet();
-    requestAnimationFrame(() => { sheet.style.transform = ""; });
-  } else {
-    sheet.style.transition = "";
-    sheet.style.transform = "";
-  }
+  sheet.style.transition = "";
+  sheet.style.transform = "";
+  if (shouldClose) closeSheet();
 }
-document.addEventListener("pointerup", dragEnd);
-document.addEventListener("pointercancel", dragEnd);
+
+// Mouse / pen: pointer events.
+document.addEventListener("pointermove", e => {
+  if (e.pointerType !== "touch") dragMove(e.clientY);
+});
+document.addEventListener("pointerup", e => {
+  if (e.pointerType !== "touch") dragEnd();
+});
+document.addEventListener("pointercancel", e => {
+  if (e.pointerType !== "touch") dragEnd();
+});
+
+// Touch: touch events + preventDefault. Chromium ignores the next tap on the
+// whole page after a quick swipe inside a touch-action:none area (crbug
+// 40727033), so these zones avoid touch-action:none and block panning here.
+dragZones.forEach(el => {
+  if (!el) return;
+  el.addEventListener("pointerdown", e => {
+    if (e.pointerType === "touch" || !canStartDrag(e.target)) return;
+    dragBegin(e.clientY);
+  });
+  el.addEventListener("touchstart", e => {
+    if (!canStartDrag(e.target)) return;
+    if (e.touches.length !== 1) { dragEnd(); return; }
+    e.preventDefault();
+    dragBegin(e.touches[0].clientY);
+  }, { passive: false });
+  el.addEventListener("touchmove", e => {
+    if (dragStartY === null) return;
+    if (e.touches.length !== 1) { dragEnd(); return; }
+    e.preventDefault();
+    dragMove(e.touches[0].clientY);
+  }, { passive: false });
+  el.addEventListener("touchend", dragEnd);
+  el.addEventListener("touchcancel", dragEnd);
+});
 
 // ── Aplicadores de cada ajuste ──
 function applyLefty(on) {
@@ -145,6 +177,13 @@ document.addEventListener("pointerdown", e => {
   if (prefBool("mando_sound", false)) clickSound();
 });
 
+function setSettingNote(id, text) {
+  const el = $(id);
+  if (!el) return;
+  el.textContent = text;
+  el.hidden = !text;
+}
+
 // ── Interruptores ──
 function bindSwitch(id, key, def, apply) {
   const el = $(id);
@@ -177,6 +216,7 @@ bindSwitch("set-filebtn", "mando_filebtn", true, visible => {
     el.disabled = true;
     el.setAttribute("aria-checked", "false");
     el.title = "Solo disponible en la aplicación de Android";
+    setSettingNote("note-autoreceive", "Solo en la app de Android");
     setPrefBool("mando_autoreceive", false);
   } else {
     let val = getAutoReceive();
@@ -196,22 +236,25 @@ if (!("vibrate" in navigator)) {
   const el = $("set-vibrate");
   el.disabled = true;
   el.setAttribute("aria-checked", "false");
+  setSettingNote("note-vibrate", "No disponible en este navegador");
   setPrefBool("mando_vibrate", false);
 }
 if (!("wakeLock" in navigator)) {
   const el = $("set-wakelock");
   el.disabled = true;
   el.setAttribute("aria-checked", "false");
+  setSettingNote("note-wakelock", window.isSecureContext ? "No disponible en este navegador" : "Requiere HTTPS");
   setPrefBool("mando_wakelock", false);
 }
 
 // ── Sensibilidad del touchpad ──
 const sens = $("set-sens"), sensValue = $("sens-value");
+const fmtSens = v => `${Number(v).toFixed(1).replace(".", ",")}×`;
 sens.value = String(getSensitivity());
-sensValue.textContent = `${Number(sens.value).toFixed(1)}×`;
+sensValue.textContent = fmtSens(sens.value);
 sens.oninput = () => {
   localStorage.setItem("mando_sens", sens.value);
-  sensValue.textContent = `${Number(sens.value).toFixed(1)}×`;
+  sensValue.textContent = fmtSens(sens.value);
 };
 
 // ── Audio: ocultar dispositivos de la lista de Media (localStorage) ──
@@ -222,7 +265,7 @@ const EYE_OFF_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 async function loadAudioVisibility() {
   const list = $("audio-hide-list");
   try {
-    const r = await fetch(`/api/audio?t=${encodeURIComponent(token || "")}`);
+    const r = await apiFetch(`/api/audio?t=${encodeURIComponent(token || "")}`);
     if (!r.ok) throw new Error(r.status);
     const state = await r.json();
     const hidden = hiddenAudioIds();

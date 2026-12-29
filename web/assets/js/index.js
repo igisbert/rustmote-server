@@ -1,4 +1,4 @@
-import { token, onFileOffer } from "./connection.js";
+import { token, onFileOffer, apiFetch } from "./connection.js";
 import { syncScreenStream, fitScreen } from "./screen.js";
 import { getAutoReceive } from "./settings.js";
 import { loadAudio, loadBluetooth } from "./media.js";
@@ -36,7 +36,7 @@ fileInput.onchange = async () => {
   let failed = 0;
   for (const file of files) {
     try {
-      const r = await fetch(`/api/files/receive?t=${encodeURIComponent(token || "")}`, {
+      const r = await apiFetch(`/api/files/receive?t=${encodeURIComponent(token || "")}`, {
         method: "POST",
         headers: { "X-Filename": encodeURIComponent(file.name) },
         body: file,
@@ -65,9 +65,11 @@ const offerToastText = document.getElementById("file-toast-text");
 let receiving = false;
 let pendingOffer = null;
 let toastTimer = null;
+let lastFailed = null;
 
 function hideOffer() {
   currentOffer = null;
+  lastFailed = null;
   offerBox.hidden = true;
   offerOk.disabled = false;
   offerNo.disabled = false;
@@ -81,12 +83,12 @@ function showToast(text, hideAfterMs = 0) {
   if (hideAfterMs) toastTimer = setTimeout(() => { offerToast.hidden = true; }, hideAfterMs);
 }
 
-async function downloadOffer(offer, onProgress) {
-  let failed = 0;
-  for (const [i, file] of offer.files.entries()) {
+async function downloadOffer(offer, files, onProgress) {
+  const failedFiles = [];
+  for (const [i, file] of files.entries()) {
     onProgress(i, file);
     try {
-      const r = await fetch(`/api/files/${encodeURIComponent(offer.id)}/${file.index}?t=${encodeURIComponent(token || "")}`);
+      const r = await apiFetch(`/api/files/${encodeURIComponent(offer.id)}/${file.index}?t=${encodeURIComponent(token || "")}`);
       if (!r.ok) throw new Error(r.status);
       const blob = await r.blob();
       const url = URL.createObjectURL(blob);
@@ -99,13 +101,13 @@ async function downloadOffer(offer, onProgress) {
       setTimeout(() => URL.revokeObjectURL(url), 4000);
       await new Promise(res => setTimeout(res, 350));
     } catch {
-      failed++;
+      failedFiles.push(file);
     }
   }
-  return failed;
+  return failedFiles;
 }
 
-async function receiveOffer(offer, fromPopup) {
+async function receiveOffer(offer, fromPopup, files = offer.files) {
   if (receiving) {
     pendingOffer = offer;
     return;
@@ -115,26 +117,24 @@ async function receiveOffer(offer, fromPopup) {
     offerOk.disabled = true;
     offerNo.disabled = true;
   }
-  const failed = await downloadOffer(offer, (i, file) => {
-    const msg = `Recibiendo ${i + 1}/${offer.files.length}: ${file.name}`;
+  const failedFiles = await downloadOffer(offer, files, (i, file) => {
+    const msg = `Recibiendo ${i + 1}/${files.length}: ${file.name}`;
     if (fromPopup) offerText.textContent = msg; else showToast(msg);
   });
   receiving = false;
+  lastFailed = failedFiles.length ? failedFiles : null;
   if (fromPopup) {
     offerNo.disabled = false;
-    if (failed) {
-      offerText.textContent = `Error al recibir (${failed} de ${offer.files.length}).`;
-    } else {
-      offerText.innerHTML = `Recibidos ${CHECK_SVG}`;
-    }
-    if (!failed) {
-      setTimeout(hideOffer, 1600);
-    } else {
+    if (failedFiles.length) {
+      offerText.textContent = `Error al recibir (${failedFiles.length} de ${files.length}).`;
       offerOk.disabled = false;
       offerOk.textContent = "Reintentar";
+    } else {
+      offerText.innerHTML = `Recibidos ${CHECK_SVG}`;
+      setTimeout(hideOffer, 1600);
     }
-  } else if (failed) {
-    showToast(`Error al recibir (${failed} de ${offer.files.length}).`, 3000);
+  } else if (failedFiles.length) {
+    showToast(`Error al recibir (${failedFiles.length} de ${files.length}).`, 3000);
   } else {
     offerToastText.innerHTML = `Recibidos ${CHECK_SVG}`;
     offerToast.hidden = false;
@@ -148,10 +148,14 @@ async function receiveOffer(offer, fromPopup) {
   }
 }
 
-const fmtFileSize = n => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
+const fmtFileSize = n => n >= 1e9 ? `${(n / 1e9).toFixed(1).replace(".", ",")} GB` : n >= 1e6 ? `${(n / 1e6).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
 
 function showOfferPopup(offer) {
   currentOffer = offer;
+  lastFailed = null;
+  offerOk.disabled = false;
+  offerNo.disabled = false;
+  offerOk.textContent = "Recibir todo";
   const n = offer.files?.length ?? 0;
   const from = offer.from?.trim() ? offer.from : "Tu ordenador";
   offerText.textContent = `${from} quiere enviarte ${n} archivo${n === 1 ? "" : "s"}.`;
@@ -249,7 +253,7 @@ offerOk.onclick = () => {
     hideOffer();
     return;
   }
-  receiveOffer(currentOffer, true);
+  receiveOffer(currentOffer, true, lastFailed || currentOffer.files);
 };
 
 // ── Re-emparejado: el token guardado ya no vale (p. ej. se cambió en el
